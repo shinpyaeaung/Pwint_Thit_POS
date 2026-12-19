@@ -1,40 +1,33 @@
 import { versionLabel } from '@/lib/app-version'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Mail, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { pagePermission } from '@/permissions'
 import { requestJSON } from '@/services/api'
 
+type OTPResponse = { message: string; challenge_id?: string; expires_at?: string; resend_after_seconds?: number }
+function secondsUntil(value?: string) { return value ? Math.max(0, Math.ceil((Date.parse(value) - Date.now()) / 1000)) : 0 }
+
 export default function Login() {
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('')
+  const [challenge, setChallenge] = useState<OTPResponse | null>(null)
+  const [otp, setOtp] = useState('')
+  const [remaining, setRemaining] = useState(0)
+  const [resendRemaining, setResendRemaining] = useState(0)
   const client = useQueryClient()
-  const login = useMutation({ mutationFn: () => requestJSON('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
-    onSuccess: async () => { setPassword(''); await client.cancelQueries(); client.clear();
-      const next = new URLSearchParams(window.location.search).get('next')
-      window.location.replace(next && pagePermission(next) !== undefined ? next : '/')
-    }, onError: () => setPassword(''),
-  })
-  const submit = (event: FormEvent) => { event.preventDefault(); if (!login.isPending) login.mutate() }
+  const otpRef = useRef<HTMLInputElement>(null)
+  const request = useMutation({ mutationFn: () => requestJSON<OTPResponse>('/auth/request-otp', { method: 'POST', body: JSON.stringify({ email }) }), onSuccess: data => { setChallenge(data); setOtp(''); setRemaining(secondsUntil(data.expires_at)); setResendRemaining(data.resend_after_seconds ?? 60); setTimeout(() => otpRef.current?.focus(), 0) } })
+  const verify = useMutation({ mutationFn: () => requestJSON('/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, challenge_id: challenge?.challenge_id, otp }) }), onSuccess: async () => { await client.cancelQueries(); client.clear(); const next = new URLSearchParams(window.location.search).get('next'); window.location.replace(next && pagePermission(next) !== undefined ? next : '/') } })
+  const resend = useMutation({ mutationFn: () => requestJSON<OTPResponse>('/auth/resend-otp', { method: 'POST', body: JSON.stringify({ email, challenge_id: challenge?.challenge_id }) }), onSuccess: data => { setChallenge(previous => ({ ...previous, ...data })); setOtp(''); setRemaining(secondsUntil(data.expires_at)); setResendRemaining(data.resend_after_seconds ?? 60); setTimeout(() => otpRef.current?.focus(), 0) } })
+  useEffect(() => { if (!challenge) return; const timer = window.setInterval(() => { setRemaining(secondsUntil(challenge.expires_at)); setResendRemaining(value => Math.max(0, value - 1)) }, 1000); return () => window.clearInterval(timer) }, [challenge])
+  function submitEmail(event: FormEvent) { event.preventDefault(); if (!request.isPending) request.mutate() }
+  function submitOTP(event: FormEvent) { event.preventDefault(); if (otp.length === 6 && !verify.isPending) verify.mutate() }
+  const error = request.error || verify.error || resend.error
   return <div className="grid min-h-dvh bg-surface lg:grid-cols-[1fr_1fr]">
-    <aside className="hidden flex-col justify-between border-r bg-background p-12 lg:flex xl:p-16">
-      <div className="flex items-center gap-3"><span aria-hidden="true" className="flex size-10 items-center justify-center border-b-4 border-brand-yellow bg-primary font-semibold text-white">PT</span><div><p className="text-sm font-semibold tracking-wide">PWINT THIT</p><p className="text-xs text-muted-foreground">Distribution management</p></div></div>
-      <div className="py-16"><p className="mb-5 text-xs font-semibold uppercase tracking-wide text-primary">Operations workspace</p><h1 className="max-w-md text-4xl font-semibold leading-tight tracking-tight">From supplier<br />to your customer.</h1><p className="mt-5 max-w-sm text-sm leading-6 text-muted-foreground">Purchasing, stock and sales in one connected workspace.</p><ol className="mt-10 max-w-sm divide-y border-y text-sm">{['Purchase & receive', 'Track stock & costs', 'Sell & reconcile'].map((label,i)=><li key={label} className="flex gap-5 py-4"><span className="text-xs tabular-nums text-muted-foreground">0{i+1}</span>{label}</li>)}</ol></div>
-      <p className="text-xs text-muted-foreground">Pwint Thit Distribution · {versionLabel}</p>
-    </aside>
-    <main className="flex items-center justify-center px-6 py-12 sm:px-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-10 flex items-center gap-3 lg:hidden"><span aria-hidden="true" className="flex size-9 items-center justify-center border-b-4 border-brand-yellow bg-primary font-semibold text-white">PT</span><span className="text-sm font-semibold tracking-wide">PWINT THIT</span></div>
-        <p className="mb-3 text-xs font-medium text-muted-foreground">Your account</p><h2 className="text-2xl font-semibold tracking-tight">Sign in to your workspace</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Enter your username and password to continue.</p>
-        <form onSubmit={submit} className="mt-7 space-y-5">
-          <label className="block text-xs font-semibold">Username<input className="field mt-2" autoComplete="username" name="username" required maxLength={100} value={username} onChange={e=>setUsername(e.target.value)} autoFocus /></label>
-          <label className="block text-xs font-semibold">Password<input className="field mt-2" type="password" autoComplete="current-password" name="password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} /></label>
-          {login.error&&<p role="alert" className="border-l-2 border-destructive bg-red-50 p-3 text-sm text-red-800">{login.error.message}</p>}
-          <Button type="submit" disabled={login.isPending} className="h-10 w-full">{login.isPending?'Signing in…':'Sign in'}<ArrowRight size={16}/></Button>
-        </form>
-        <p className="mt-8 border-t pt-5 text-xs leading-5 text-muted-foreground">Need access or help with your password?<br/>Contact your Super Admin. · {versionLabel}</p>
-      </div>
-    </main>
+    <aside className="hidden flex-col justify-between border-r bg-background p-12 lg:flex xl:p-16"><div className="flex items-center gap-3"><span aria-hidden="true" className="flex size-10 items-center justify-center border-b-4 border-brand-yellow bg-primary font-semibold text-white">PT</span><div><p className="text-sm font-semibold tracking-wide">PWINT THIT</p><p className="text-xs text-muted-foreground">Distribution management</p></div></div><div className="py-16"><p className="mb-5 text-xs font-semibold uppercase tracking-wide text-primary">Operations workspace</p><h1 className="max-w-md text-4xl font-semibold leading-tight tracking-tight">From supplier<br />to your customer.</h1><p className="mt-5 max-w-sm text-sm leading-6 text-muted-foreground">Purchasing, stock and sales in one connected workspace.</p><ol className="mt-10 max-w-sm divide-y border-y text-sm">{['Purchase & receive', 'Track stock & costs', 'Sell & reconcile'].map((label, i) => <li key={label} className="flex gap-5 py-4"><span className="text-xs tabular-nums text-muted-foreground">0{i + 1}</span>{label}</li>)}</ol></div><p className="text-xs text-muted-foreground">Pwint Thit Distribution · {versionLabel}</p></aside>
+    <main className="flex items-center justify-center px-6 py-12 sm:px-12"><div className="w-full max-w-sm"><div className="mb-10 flex items-center gap-3 lg:hidden"><span aria-hidden="true" className="flex size-9 items-center justify-center border-b-4 border-brand-yellow bg-primary font-semibold text-white">PT</span><span className="text-sm font-semibold tracking-wide">PWINT THIT</span></div><p className="mb-3 text-xs font-medium text-muted-foreground">Your account</p><h2 className="text-2xl font-semibold tracking-tight">Sign in to your workspace</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">We’ll send a one-time code to your registered email address.</p>
+      {!challenge ? <form onSubmit={submitEmail} className="mt-7 space-y-5"><label className="block text-xs font-semibold">Email address<input className="field mt-2" autoComplete="email" name="email" type="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} autoFocus /></label>{error && <p role="alert" className="border-l-2 border-destructive bg-red-50 p-3 text-sm text-red-800">{error.message}</p>}<Button type="submit" disabled={request.isPending} className="h-10 w-full">{request.isPending ? 'Sending code…' : 'Send sign-in code'}<Mail size={16} /></Button></form> : <form onSubmit={submitOTP} className="mt-7 space-y-5"><p className="text-sm text-muted-foreground">Code sent to <strong className="font-medium text-foreground">{email}</strong>.</p><label className="block text-xs font-semibold">6-digit verification code<input ref={otpRef} className="field mt-2 text-center text-2xl tracking-[0.45em]" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} onPaste={e => { e.preventDefault(); setOtp(e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)) }} /></label><p className="text-xs text-muted-foreground">{remaining > 0 ? `Code expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : 'This code has expired.'}</p>{error && <p role="alert" className="border-l-2 border-destructive bg-red-50 p-3 text-sm text-red-800">{error.message}</p>}<Button type="submit" disabled={otp.length !== 6 || verify.isPending || remaining === 0} className="h-10 w-full">{verify.isPending ? 'Verifying…' : 'Verify and sign in'}<ArrowRight size={16} /></Button><div className="flex items-center justify-between text-xs"><button type="button" className="font-medium text-primary underline-offset-4 hover:underline" disabled={resend.isPending || resendRemaining > 0} onClick={() => resend.mutate()}>{resend.isPending ? 'Sending…' : resendRemaining > 0 ? `Resend in ${resendRemaining}s` : 'Resend code'}<RotateCw size={13} className="ml-1 inline" /></button><button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={() => { setChallenge(null); setOtp(''); request.reset(); verify.reset(); resend.reset() }}>Use another email</button></div></form>}
+      <p className="mt-8 border-t pt-5 text-xs leading-5 text-muted-foreground">Only active, registered users can sign in. Need access? Contact your Super Admin. · {versionLabel}</p></div></main>
   </div>
 }

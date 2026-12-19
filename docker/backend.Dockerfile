@@ -3,7 +3,7 @@ WORKDIR /src
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/create-admin ./cmd/create-admin
+RUN CGO_ENABLED=0 go build -p=1 -trimpath -ldflags="-s -w" -o /out/api ./cmd/api && CGO_ENABLED=0 go build -p=1 -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate && CGO_ENABLED=0 go build -p=1 -trimpath -ldflags="-s -w" -o /out/create-admin ./cmd/create-admin
 
 FROM alpine:3.23
 RUN apk add --no-cache ca-certificates && addgroup -S app && adduser -S -G app app

@@ -10,16 +10,20 @@ import (
 )
 
 type Config struct {
-	Environment    string
-	HTTPAddr       string
-	DatabaseURL    string
-	LogLevel       slog.Level
-	AllowedOrigins []string
-	SecureCookie   bool
+	Environment     string
+	HTTPAddr        string
+	DatabaseURL     string
+	LogLevel        slog.Level
+	AllowedOrigins  []string
+	SecureCookie    bool
+	ResendAPIKey    string
+	ResendFromEmail string
+	ResendBaseURL   string
+	OTPHMACSecret   string
 }
 
 func Load() (Config, error) {
-	c := Config{Environment: value("APP_ENV", "development"), HTTPAddr: value("HTTP_ADDR", "127.0.0.1:8080"), DatabaseURL: os.Getenv("DATABASE_URL")}
+	c := Config{Environment: value("APP_ENV", "development"), HTTPAddr: value("HTTP_ADDR", "127.0.0.1:8080"), DatabaseURL: os.Getenv("DATABASE_URL"), ResendAPIKey: os.Getenv("RESEND_API_KEY"), ResendFromEmail: value("RESEND_FROM_EMAIL", "onboarding@resend.dev"), ResendBaseURL: value("RESEND_BASE_URL", "https://api.resend.com"), OTPHMACSecret: os.Getenv("OTP_HMAC_SECRET")}
 	if c.Environment != "development" && c.Environment != "test" && c.Environment != "production" {
 		return c, fmt.Errorf("APP_ENV must be development, test, or production")
 	}
@@ -40,6 +44,12 @@ func Load() (Config, error) {
 	}
 	if origins == "" {
 		return c, fmt.Errorf("ALLOWED_ORIGINS is required in production")
+	}
+	if c.Environment == "production" && (c.ResendAPIKey == "" || c.OTPHMACSecret == "") {
+		return c, fmt.Errorf("RESEND_API_KEY and OTP_HMAC_SECRET are required in production")
+	}
+	if c.OTPHMACSecret != "" && len(c.OTPHMACSecret) < 32 {
+		return c, fmt.Errorf("OTP_HMAC_SECRET must be at least 32 bytes")
 	}
 	for _, origin := range strings.Split(origins, ",") {
 		origin = strings.TrimSpace(origin)

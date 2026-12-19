@@ -86,9 +86,9 @@ The original Phase 1 empty `app` schema upgrades in place. Do not delete the dat
 
 ## First login
 
-Start PostgreSQL, then run `make create-admin` in your terminal. Enter a password of at least 12 characters when prompted. The initial username is `admin`; no default password is supplied. The command refuses to create another bootstrap account once a Super Admin exists.
+Set `RESEND_API_KEY` and a random `OTP_HMAC_SECRET` in `.env`. For domain-free testing, use `RESEND_FROM_EMAIL=onboarding@resend.dev` and send only to the email address on the Resend account. Start PostgreSQL, then run `make create-admin -- --email you@example.com` in your terminal. The bootstrap command still asks for a password to preserve the existing account record format, but sign-in uses the six-digit email OTP. The command refuses to create another bootstrap account once a Super Admin exists.
 
-Open `/login` at the development or Docker frontend URL. Super Admin can create staff and assign permissions through **Users & access**. See [authentication setup and API](docs/authentication.md).
+Open `/login` at the development or Docker frontend URL. Super Admin can create staff, assign permissions, and configure staff email addresses through **Users & access**. See [authentication setup and API](docs/authentication.md).
 
 ## Product catalog
 

@@ -51,6 +51,9 @@ func New(db DatabaseChecker, logger *slog.Logger, authorization *authz.Service, 
 		a := authentication[0]
 		r.Use(a.SameOrigin())
 		r.POST("/api/v1/auth/login", a.Login)
+		r.POST("/api/v1/auth/request-otp", a.RequestOTP)
+		r.POST("/api/v1/auth/verify-otp", a.VerifyOTP)
+		r.POST("/api/v1/auth/resend-otp", a.ResendOTP)
 		r.POST("/api/v1/auth/logout", a.Logout)
 		r.GET("/api/v1/auth/me", authorization.Authenticate(), a.Current)
 		r.GET("/api/v1/users", authorization.Require(permissions.UsersManage), a.Users)

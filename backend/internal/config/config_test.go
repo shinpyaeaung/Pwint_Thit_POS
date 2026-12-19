@@ -29,6 +29,8 @@ func TestProductionOrigins(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("HTTP_ADDR", "127.0.0.1:8080")
 	t.Setenv("LOG_LEVEL", "info")
+	t.Setenv("RESEND_API_KEY", "re_test")
+	t.Setenv("OTP_HMAC_SECRET", "12345678901234567890123456789012")
 	for _, origin := range []string{"", "http://example.com", "https://example.com/path", "https://user@example.com", "*"} {
 		t.Setenv("ALLOWED_ORIGINS", origin)
 		if _, err := Load(); err == nil {

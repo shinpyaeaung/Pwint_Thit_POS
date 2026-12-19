@@ -273,6 +273,18 @@ type AppDeletedFinanceRequest struct {
 	RequestID pgtype.UUID
 }
 
+type AppEmailOtpChallenge struct {
+	ID                   pgtype.UUID
+	UserID               pgtype.UUID
+	Email                string
+	OtpHash              []byte
+	ExpiresAt            pgtype.Timestamptz
+	ResendAvailableAt    pgtype.Timestamptz
+	VerificationAttempts int16
+	VerifiedAt           pgtype.Timestamptz
+	CreatedAt            pgtype.Timestamptz
+}
+
 type AppExchangeRate struct {
 	ID           pgtype.UUID
 	CurrencyCode string
@@ -1133,6 +1145,7 @@ type AppUser struct {
 	LastLoginAt       pgtype.Timestamptz
 	CreatedAt         pgtype.Timestamptz
 	UpdatedAt         pgtype.Timestamptz
+	Email             pgtype.Text
 }
 
 type AppUserPermission struct {

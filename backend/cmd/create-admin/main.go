@@ -28,9 +28,10 @@ func main() {
 func run() error {
 	username := flag.String("username", "admin", "Initial Super Admin username")
 	name := flag.String("name", "Super Admin", "Display name")
+	email := flag.String("email", "", "Initial Super Admin email address for OTP sign-in")
 	flag.Parse()
-	if !authn.ValidUsername(*username) || strings.TrimSpace(*name) == "" {
-		return errors.New("invalid username or display name")
+	if !authn.ValidUsername(*username) || strings.TrimSpace(*name) == "" || !authn.ValidEmail(strings.TrimSpace(*email)) {
+		return errors.New("invalid username, display name, or email address")
 	}
 	fmt.Fprint(os.Stderr, "New password (minimum 12 characters): ")
 	var raw []byte
@@ -77,7 +78,7 @@ func run() error {
 		return errors.New("a Super Admin already exists; bootstrap does not replace existing accounts")
 	}
 	q := database.New(tx)
-	id, err := q.CreateUser(ctx, database.CreateUserParams{Username: *username, DisplayName: *name, PasswordHash: hash, RoleCode: permissions.SuperAdmin})
+	id, err := q.CreateUserWithEmail(ctx, database.CreateUserWithEmailParams{Username: *username, DisplayName: *name, PasswordHash: hash, RoleCode: permissions.SuperAdmin, Email: pgtype.Text{String: strings.ToLower(strings.TrimSpace(*email)), Valid: true}})
 	if err != nil {
 		return errors.New("could not create administrator; check username uniqueness")
 	}
@@ -87,6 +88,6 @@ func run() error {
 	if err = tx.Commit(ctx); err != nil {
 		return err
 	}
-	fmt.Println("Super Admin created. Sign in using the password you entered.")
+	fmt.Println("Super Admin created. Sign in using the email OTP sent to the address you entered.")
 	return nil
 }

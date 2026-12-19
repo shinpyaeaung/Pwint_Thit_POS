@@ -70,7 +70,7 @@ func run() error {
 	logger.Info("database connected")
 	q := database.New(pool)
 	authorization := authz.New(q)
-	router := httpapi.New(q, logger, authorization, authn.New(pool, authn.Options{SecureCookie: cfg.SecureCookie, AllowedOrigins: cfg.AllowedOrigins}))
+	router := httpapi.New(q, logger, authorization, authn.New(pool, authn.Options{SecureCookie: cfg.SecureCookie, AllowedOrigins: cfg.AllowedOrigins, OTPHMACSecret: []byte(cfg.OTPHMACSecret), EmailSender: authn.ResendSender{APIKey: cfg.ResendAPIKey, From: cfg.ResendFromEmail, BaseURL: cfg.ResendBaseURL}}))
 	products.New(pool).Register(router, authorization)
 	suppliers.New(pool).Register(router, authorization)
 	purchasing.New(pool).Register(router, authorization)

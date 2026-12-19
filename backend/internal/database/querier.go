@@ -29,11 +29,13 @@ type Querier interface {
 	CreateBrand(ctx context.Context, name string) (CreateBrandRow, error)
 	CreateCatalogUnit(ctx context.Context, arg CreateCatalogUnitParams) (CreateCatalogUnitRow, error)
 	CreateCategory(ctx context.Context, name string) (CreateCategoryRow, error)
+	CreateOTPChallenge(ctx context.Context, arg CreateOTPChallengeParams) (CreateOTPChallengeRow, error)
 	CreatePurchaseCurrency(ctx context.Context, arg CreatePurchaseCurrencyParams) error
 	CreatePurchaseRate(ctx context.Context, arg CreatePurchaseRateParams) (pgtype.UUID, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (pgtype.UUID, error)
 	CreateShipmentWarehouse(ctx context.Context, arg CreateShipmentWarehouseParams) (pgtype.UUID, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (pgtype.UUID, error)
+	CreateUserWithEmail(ctx context.Context, arg CreateUserWithEmailParams) (pgtype.UUID, error)
 	CreditorCreate(ctx context.Context, arg CreditorCreateParams) (pgtype.UUID, error)
 	CreditorHistory(ctx context.Context, arg CreditorHistoryParams) ([]byte, error)
 	CreditorOptions(ctx context.Context) ([]byte, error)
@@ -59,7 +61,9 @@ type Querier interface {
 	ExpensePost(ctx context.Context, arg ExpensePostParams) (pgtype.UUID, error)
 	ExpenseReverse(ctx context.Context, arg ExpenseReverseParams) (pgtype.UUID, error)
 	ExpensesList(ctx context.Context, arg ExpensesListParams) ([]byte, error)
+	FailOTPAttempt(ctx context.Context, id pgtype.UUID) error
 	FinalizeShipmentCost(ctx context.Context, arg FinalizeShipmentCostParams) error
+	FindActiveUserByEmail(ctx context.Context, lower string) (FindActiveUserByEmailRow, error)
 	FindLoginUser(ctx context.Context, lower string) (FindLoginUserRow, error)
 	FindPurchaseRequest(ctx context.Context, requestID pgtype.UUID) (FindPurchaseRequestRow, error)
 	FindUser(ctx context.Context, id pgtype.UUID) (FindUserRow, error)
@@ -85,6 +89,7 @@ type Querier interface {
 	InsertShipmentItem(ctx context.Context, arg InsertShipmentItemParams) error
 	InsertShipmentStage(ctx context.Context, arg InsertShipmentStageParams) (pgtype.UUID, error)
 	InsertSupplier(ctx context.Context, data []byte) (pgtype.UUID, error)
+	InvalidateActiveOTPChallenges(ctx context.Context, userID pgtype.UUID) error
 	InventoryAlerts(ctx context.Context, arg InventoryAlertsParams) ([]byte, error)
 	InventoryGroups(ctx context.Context, arg InventoryGroupsParams) ([]byte, error)
 	InventoryMovements(ctx context.Context, arg InventoryMovementsParams) ([]byte, error)
@@ -101,10 +106,13 @@ type Querier interface {
 	ListShipments(ctx context.Context, arg ListShipmentsParams) ([]byte, error)
 	ListSuppliers(ctx context.Context, arg ListSuppliersParams) ([]byte, error)
 	ListUsers(ctx context.Context) ([]ListUsersRow, error)
+	ListUsersWithEmail(ctx context.Context) ([]ListUsersWithEmailRow, error)
 	LockBrand(ctx context.Context, id pgtype.UUID) (LockBrandRow, error)
 	LockCategory(ctx context.Context, id pgtype.UUID) (LockCategoryRow, error)
 	LockCostPurchaseItems(ctx context.Context, shipmentID pgtype.UUID) ([]pgtype.UUID, error)
 	LockLoginUser(ctx context.Context, id pgtype.UUID) (LockLoginUserRow, error)
+	LockOTPChallenge(ctx context.Context, id pgtype.UUID) (LockOTPChallengeRow, error)
+	LockOTPUser(ctx context.Context, id pgtype.UUID) (LockOTPUserRow, error)
 	LockProduct(ctx context.Context, id pgtype.UUID) (LockProductRow, error)
 	LockPurchaseCurrency(ctx context.Context, code string) (string, error)
 	LockPurchasePackaging(ctx context.Context, arg LockPurchasePackagingParams) (LockPurchasePackagingRow, error)
@@ -118,6 +126,7 @@ type Querier interface {
 	ManualStockPost(ctx context.Context, arg ManualStockPostParams) (pgtype.UUID, error)
 	ManualStockProducts(ctx context.Context, search string) ([]byte, error)
 	MarkLogin(ctx context.Context, id pgtype.UUID) error
+	MarkOTPVerified(ctx context.Context, id pgtype.UUID) error
 	MoneyAccountCreate(ctx context.Context, arg MoneyAccountCreateParams) (pgtype.UUID, error)
 	MoneyAccountDelete(ctx context.Context, arg MoneyAccountDeleteParams) (pgtype.UUID, error)
 	MoneyAccountDeletePreview(ctx context.Context, accountID pgtype.UUID) ([]byte, error)
@@ -139,6 +148,7 @@ type Querier interface {
 	ProductReferencesValid(ctx context.Context, arg ProductReferencesValidParams) (bool, error)
 	ProfitReport(ctx context.Context, arg ProfitReportParams) ([]byte, error)
 	PruneLoginAttempts(ctx context.Context) error
+	PruneOTPChallenges(ctx context.Context) error
 	PurchaseCorrectionHistory(ctx context.Context, purchaseID pgtype.UUID) ([]byte, error)
 	PurchaseCurrencies(ctx context.Context) ([]byte, error)
 	PurchaseProductOptions(ctx context.Context, search string) ([]byte, error)
@@ -153,6 +163,7 @@ type Querier interface {
 	RecordProductAudit(ctx context.Context, arg RecordProductAuditParams) error
 	RecordSupplierPayment(ctx context.Context, arg RecordSupplierPaymentParams) (pgtype.UUID, error)
 	RemoveProductUnits(ctx context.Context, arg RemoveProductUnitsParams) error
+	ReplaceOTPChallenge(ctx context.Context, arg ReplaceOTPChallengeParams) (ReplaceOTPChallengeRow, error)
 	ReportCurrency(ctx context.Context, arg ReportCurrencyParams) ([]byte, error)
 	ReportCustomerDebt(ctx context.Context, arg ReportCustomerDebtParams) ([]byte, error)
 	ReportDamage(ctx context.Context, arg ReportDamageParams) ([]byte, error)
@@ -211,6 +222,7 @@ type Querier interface {
 	UpdateShipmentStage(ctx context.Context, arg UpdateShipmentStageParams) (int64, error)
 	UpdateShipmentStatus(ctx context.Context, arg UpdateShipmentStatusParams) error
 	UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) error
+	UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) error
 	UpsertProductImage(ctx context.Context, arg UpsertProductImageParams) error
 	UpsertProductUnit(ctx context.Context, arg UpsertProductUnitParams) error
 	VoidShipmentExpense(ctx context.Context, arg VoidShipmentExpenseParams) (int64, error)
