@@ -5,6 +5,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/joho/godotenv"
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/migrate"
+	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/safelog"
 	"log/slog"
 	"os"
 	"time"
@@ -12,7 +13,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("migration failed", "error", err)
+		slog.Error("migration failed", "class", safelog.Class(err))
 		os.Exit(1)
 	}
 }

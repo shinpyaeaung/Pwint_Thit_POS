@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/mail"
 	"net/url"
 	"os"
 	"strings"
@@ -45,10 +46,12 @@ func Load() (Config, error) {
 	if origins == "" {
 		return c, fmt.Errorf("ALLOWED_ORIGINS is required in production")
 	}
-	if c.Environment == "production" && (c.ResendAPIKey == "" || c.OTPHMACSecret == "") {
-		return c, fmt.Errorf("RESEND_API_KEY and OTP_HMAC_SECRET are required in production")
+	if c.Environment == "production" || c.ResendAPIKey != "" {
+		if err := validateDelivery(c); err != nil {
+			return c, err
+		}
 	}
-	if c.OTPHMACSecret != "" && len(c.OTPHMACSecret) < 32 {
+	if c.OTPHMACSecret != "" && len(strings.TrimSpace(c.OTPHMACSecret)) < 32 {
 		return c, fmt.Errorf("OTP_HMAC_SECRET must be at least 32 bytes")
 	}
 	for _, origin := range strings.Split(origins, ",") {
@@ -67,4 +70,26 @@ func value(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func validateDelivery(c Config) error {
+	if c.ResendAPIKey == "" || strings.ContainsAny(c.ResendAPIKey, " \r\n\t") {
+		return fmt.Errorf("RESEND_API_KEY must be a nonempty key without whitespace")
+	}
+	secret := strings.TrimSpace(c.OTPHMACSecret)
+	if secret == "" || secret == "replace-with-a-random-32-byte-secret" {
+		return fmt.Errorf("set a unique OTP_HMAC_SECRET before enabling email delivery")
+	}
+	if _, err := mail.ParseAddress(c.ResendFromEmail); err != nil || strings.ContainsAny(c.ResendFromEmail, "\r\n") {
+		return fmt.Errorf("invalid RESEND_FROM_EMAIL")
+	}
+	u, err := url.Parse(c.ResendBaseURL)
+	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(c.ResendBaseURL, "#") {
+		return fmt.Errorf("invalid RESEND_BASE_URL")
+	}
+	local := u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback()
+	if u.Scheme != "https" && !(c.Environment != "production" && u.Scheme == "http" && local) {
+		return fmt.Errorf("RESEND_BASE_URL requires HTTPS except for local test servers outside production")
+	}
+	return nil
 }

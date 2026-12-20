@@ -36,7 +36,17 @@ func New(db DatabaseChecker, logger *slog.Logger, authorization *authz.Service, 
 		c.Header("Cache-Control", "no-store")
 		start := time.Now()
 		c.Next()
-		logger.Info("http request", "request_id", requestID, "method", c.Request.Method, "path", c.Request.URL.Path, "status", c.Writer.Status(), "duration_ms", time.Since(start).Milliseconds())
+		route := c.FullPath()
+		if route == "" {
+			route = "unmatched"
+		}
+		method := c.Request.Method
+		switch method {
+		case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
+		default:
+			method = "OTHER"
+		}
+		logger.Info("http request", "request_id", requestID, "method", method, "route", route, "status", c.Writer.Status(), "duration_ms", time.Since(start).Milliseconds())
 	})
 	r.Use(func(c *gin.Context) {
 		defer func() {

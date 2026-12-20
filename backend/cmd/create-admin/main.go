@@ -19,6 +19,8 @@ import (
 	"time"
 )
 
+var errDatabase = errors.New("administrator database operation failed")
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -64,15 +66,15 @@ func run() error {
 	defer conn.Close(context.Background())
 	tx, err := conn.Begin(ctx)
 	if err != nil {
-		return err
+		return errDatabase
 	}
 	defer tx.Rollback(context.Background())
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(7359202603)"); err != nil {
-		return err
+		return errDatabase
 	}
 	var exists bool
 	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM app.users WHERE role_code='SUPER_ADMIN')").Scan(&exists); err != nil {
-		return err
+		return errDatabase
 	}
 	if exists {
 		return errors.New("a Super Admin already exists; bootstrap does not replace existing accounts")
@@ -80,14 +82,14 @@ func run() error {
 	q := database.New(tx)
 	id, err := q.CreateUserWithEmail(ctx, database.CreateUserWithEmailParams{Username: *username, DisplayName: *name, PasswordHash: hash, RoleCode: permissions.SuperAdmin, Email: pgtype.Text{String: strings.ToLower(strings.TrimSpace(*email)), Valid: true}})
 	if err != nil {
-		return errors.New("could not create administrator; check username uniqueness")
+		return errors.New("could not create administrator; check username and email uniqueness")
 	}
 	if err = q.RecordAuthAudit(ctx, database.RecordAuthAuditParams{ActorID: id, EntityID: id, Action: "users.bootstrap", Reason: pgtype.Text{String: "Initial Super Admin created by local operator", Valid: true}}); err != nil {
-		return err
+		return errDatabase
 	}
 	if err = tx.Commit(ctx); err != nil {
-		return err
+		return errDatabase
 	}
-	fmt.Println("Super Admin created. Sign in using the email OTP sent to the address you entered.")
+	fmt.Println("Super Admin created. Request a sign-in code on the login page.")
 	return nil
 }

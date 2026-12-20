@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,5 +99,21 @@ func TestRoutes(t *testing.T) {
 				t.Fatal("missing database status")
 			}
 		})
+	}
+}
+
+func TestLogOnlyRouteTemplate(t *testing.T) {
+	var logs bytes.Buffer
+	r := New(checkStub{}, slog.New(slog.NewJSONHandler(&logs, nil)), nil)
+	r.GET("/orders/:id", func(c *gin.Context) { c.Status(204) })
+	for _, path := range []string{"/orders/private-value?field=private-value", "/private-value"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if !strings.Contains(logs.String(), w.Header().Get("X-Request-ID")) {
+			t.Fatal("missing correlation ID")
+		}
+	}
+	if strings.Contains(logs.String(), "private-value") || !strings.Contains(logs.String(), "/orders/:id") || !strings.Contains(logs.String(), "unmatched") {
+		t.Fatal("expected only static route labels")
 	}
 }

@@ -59,3 +59,36 @@ All rows open at baseline. P1 blocks launch until accepted evidence is recorded.
 | 15:16:30 | make test-e2e-production | PASS | 36 workflow and 4 account cases. Finished 15:18:46. |
 
 Phase 0 gate met. No baseline barrier to Phase 1. Q1–Q4 are the code-quality work list. S1–R1 remain launch gates.
+
+## Phase 1 • code quality and architecture • 20 December 2026
+
+Reviewed Phase 0 checkpoint fd2f982 and the Phase 1 changes on top. The issue table above describes the original baseline. The dispositions below supersede those statuses.
+
+| ID | Status | Evidence and residual limits |
+|---|---|---|
+| Q1 | Resolved for application scope | HTTP logs now use Gin templates or an unmatched label, fixed method categories, server-generated request IDs, status and elapsed time. Reports, transfers and migrations classify failures without driver text. Bootstrap database failures use bounded messages. TestLogOnlyRouteTemplate checks matched IDs, query strings and unknown paths. TestClass checks wrapped and unknown errors. Integration failure fixtures showed categories and route templates without driver messages. Review proxy access logs, test artifacts and retention separately in O2. |
+| Q2 | Resolved | Enabling email delivery now requires an independent HMAC secret of at least 32 non-padding bytes. The sample placeholder is rejected. Sender syntax, whitespace and HTTPS endpoint checks fail at startup. HTTP is limited to local test endpoints outside production. TestDeliveryConfig exercises both paths. Configuration syntax cannot establish provider authorization, key entropy or successful delivery. |
+| Q3 | Resolved | TestAuthJSONMediaType distinguishes an invalid prefix match from JSON with charset parameters. Login.tsx obtains one response timestamp per mutation and a clock state for both countdowns. Oxlint now emits no purity warning. Production Chromium verified refresh, cleared digits, focus, cooldown and successful sign-in via the disposable mailbox. |
+| Q4 | Resolved | TestAuthenticationIntegration checks separate email and username conflict codes, including mixed case. Users.tsx displays the API error. No changes to grants, records or constraints. |
+
+### Review notes and scope
+
+* Strict compiler checks cover frontend/src. Playwright exercises a separate tests directory. The API wrapper forwards cancellation, sends mutation headers and distinguishes unreadable successes. It still uses type assertions at transport boundaries. Keep validation near domain inputs and preserve uncertainty handling and the original request identity for writes.
+* Gin request work has a 12 second deadline, readiness 2 seconds, reports and OTP operations up to 10 seconds, Resend client 8 seconds. The API uses 5 second header and 15 second read/write timeouts. pgxpool has 1–10 connections, a 5 second connect timeout, startup ping and deferred Close. SIGINT/SIGTERM start a 10 second shutdown then forced close on failure. TestRequestWorkIsBoundedAndCancelled checks cancellation. Exercise long transactions during restart in Phase 4, since the drain window is shorter than the request deadline.
+* Checkout uses a 5 second cleanup context independent of the request. Some other handlers defer Rollback with a background context. Verify cleanup under a broken connection in Phase 4 before generalizing the checkout pattern. Resend closes response bodies. Product image decoding bounds reads and observes cancellation. Migration rows are explicitly closed. No assertion of leak freedom under load.
+* Module-specific decoders repeat body limits and validation with different status/error contracts. Keep these local pending contract evidence for consolidation. No removal of legacy login, generated but unused queries or demo screens. No dependency, schema, deployment, business-rule, layout or role changes.
+* Development without a sender can still boot. For email testing, replace the example secret with securely generated random material and keep it outside Git. A malformed configuration must be fixed before restarting. No credentials changed or real messages sent in this batch.
+
+### Phase 1 command record
+
+Same local toolchain and disposable test setup as Phase 0. Working tree based on fd2f982, results recorded with the code in the Phase 1 commit.
+
+| Command | Result |
+|---|---|
+| make check (15:20:45) | PASS including Go race tests, vet, lint, all 13 frontend tests, strict type check and Vite build. |
+| make test-integration (15:20:58) | PASS, 26 top-level passes including the wrapper with two intentional browser skips. Browser runs separately. |
+| cd backend && go mod verify && go build -trimpath ./... | PASS including all commands and backend packages. |
+| go test -count=1 -race ./internal/config ./internal/httpapi ./internal/safelog ./internal/authn -run 'Test(Load\|ProductionOrigins\|DeliveryConfig\|RequestWorkIsBoundedAndCancelled\|LogOnlyRouteTemplate\|Class\|AuthJSONMediaType)$' (backend) | PASS, uncached focused checks. |
+| make test-e2e-production (15:21:07–15:23:18) | PASS, 36 workflow and 4 account cases. Development E2E already passed at baseline and was not repeated for Phase 1. |
+
+Phase 1 gate met. Q1–Q4 closed in scope. S1, S2, D1, O1, O2, R1 and M1 remain open. No approval to launch.

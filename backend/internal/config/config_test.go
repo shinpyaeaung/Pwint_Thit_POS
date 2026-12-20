@@ -43,3 +43,42 @@ func TestProductionOrigins(t *testing.T) {
 		t.Fatalf("production configuration: %v", err)
 	}
 }
+
+func TestDeliveryConfig(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("ALLOWED_ORIGINS", "https://example.com")
+	t.Setenv("RESEND_API_KEY", "fixture")
+	t.Setenv("RESEND_FROM_EMAIL", "POS <sender@example.com>")
+	t.Setenv("RESEND_BASE_URL", "https://api.resend.com")
+	t.Setenv("OTP_HMAC_SECRET", "0123456789abcdef0123456789abcdef")
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"RESEND_API_KEY", "   "}, {"OTP_HMAC_SECRET", "replace-with-a-random-32-byte-secret"},
+		{"OTP_HMAC_SECRET", "                                "}, {"RESEND_FROM_EMAIL", "invalid"},
+		{"RESEND_BASE_URL", "http://127.0.0.1:8080"}, {"RESEND_BASE_URL", "https://user@example.com"},
+		{"RESEND_BASE_URL", "https://example.com?token=fixture"}, {"RESEND_BASE_URL", "/relative"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			if _, err := Load(); err == nil {
+				t.Fatal("invalid configuration accepted")
+			}
+		})
+	}
+	t.Setenv("APP_ENV", "test")
+	t.Setenv("RESEND_BASE_URL", "http://127.0.0.1:8080")
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OTP_HMAC_SECRET", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("sender configured without OTP key")
+	}
+	t.Setenv("RESEND_API_KEY", "")
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+}

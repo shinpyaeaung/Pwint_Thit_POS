@@ -95,7 +95,7 @@ func (s *Service) SameOrigin() gin.HandlerFunc {
 	}
 }
 func decode(c *gin.Context, value any) bool {
-	if !strings.HasPrefix(c.ContentType(), "application/json") {
+	if c.ContentType() != "application/json" {
 		fail(c, 415, "invalid_content_type", "Send a JSON request.")
 		return false
 	}
@@ -586,6 +586,10 @@ func (s *Service) CreateStaff(c *gin.Context) {
 	if err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {
+			if pe.ConstraintName == "users_email_ci" {
+				fail(c, 409, "email_exists", "That email address is already in use.")
+				return
+			}
 			fail(c, 409, "username_exists", "That username is already in use.")
 			return
 		}

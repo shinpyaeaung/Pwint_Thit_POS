@@ -59,7 +59,7 @@ func TestAuthenticationIntegration(t *testing.T) {
 		w := request("POST", "/api/v1/auth/login", `{"username":"`+user+`","password":"correct horse battery staple"}`, nil, "https://app.test", 200)
 		cookies := w.Result().Cookies()
 		if len(cookies) != 1 || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteStrictMode || cookies[0].Path != "/api/v1" {
-			t.Fatalf("insecure cookie: %+v", cookies)
+			t.Fatalf("insecure cookie")
 		}
 		return cookies[0]
 	}
@@ -86,7 +86,16 @@ func TestAuthenticationIntegration(t *testing.T) {
 	request("GET", "/api/v1/users", "", staff, "", 200) // failed update must roll back
 	request("PUT", "/api/v1/users/00000000-0000-0000-0000-000000000002/permissions", `{"permissions":[]}`, owner, "https://app.test", 204)
 	request("GET", "/api/v1/users", "", staff, "", 403)
-	created := request("POST", "/api/v1/users", `{"username":"newstaff","display_name":"New staff","password":"another long password"}`, owner, "https://app.test", 201)
+	created := request("POST", "/api/v1/users", `{"username":"newstaff","display_name":"New staff","email":"staff-new@example.com","password":"another long password"}`, owner, "https://app.test", 201)
+	for _, tc := range []struct{ body, code string }{
+		{`{"username":"anotherstaff","display_name":"Another","email":"STAFF-NEW@example.com"}`, "email_exists"},
+		{`{"username":"newstaff","display_name":"Another","email":"different@example.com"}`, "username_exists"},
+	} {
+		conflict := request("POST", "/api/v1/users", tc.body, owner, "https://app.test", 409)
+		if !strings.Contains(conflict.Body.String(), tc.code) {
+			t.Errorf("expected %s", tc.code)
+		}
+	}
 	var data map[string]any
 	if err = json.Unmarshal(created.Body.Bytes(), &data); err != nil {
 		t.Fatal(err)
@@ -128,4 +137,19 @@ func TestAuthenticationIntegration(t *testing.T) {
 		request("POST", "/api/v1/auth/login", `{"username":"ratelimited","password":"wrong"}`, nil, "https://app.test", 401)
 	}
 	request("POST", "/api/v1/auth/login", `{"username":"ratelimited","password":"wrong"}`, nil, "https://app.test", 429)
+}
+
+func TestAuthJSONMediaType(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/request", authn.New(nil, authn.Options{}).RequestOTP)
+	for contentType, want := range map[string]int{"application/json-invalid": 415, "application/json; charset=utf-8": 400} {
+		req := httptest.NewRequest("POST", "/request", strings.NewReader("{}"))
+		req.Header.Set("Content-Type", contentType)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Errorf("%s returned %d, want %d", contentType, w.Code, want)
+		}
+	}
 }

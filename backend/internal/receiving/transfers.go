@@ -6,6 +6,7 @@ import (
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/authz"
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/database"
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/permissions"
+	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/safelog"
 	"log/slog"
 	"regexp"
 )
@@ -69,7 +70,7 @@ func (s *Service) DispatchTransfer(c *gin.Context) {
 	d, _ := json.Marshal(in)
 	id, e := s.q.DispatchTransfer(c.Request.Context(), database.DispatchTransferParams{Data: d, Actor: actor.ID})
 	if e != nil {
-		slog.Error("warehouse transfer failed", "error", e)
+		slog.Error("warehouse transfer failed", "request_id", c.GetString("request_id"), "route", c.FullPath(), "class", safelog.Class(e))
 		dbError(c, e)
 		return
 	}
@@ -109,7 +110,7 @@ func (s *Service) ReceiveTransfer(c *gin.Context) {
 	d, _ := json.Marshal(in)
 	_, e := s.q.ReceiveTransfer(c.Request.Context(), database.ReceiveTransferParams{Data: d, Actor: actor.ID})
 	if e != nil {
-		slog.Error("warehouse transfer failed", "error", e)
+		slog.Error("warehouse transfer failed", "request_id", c.GetString("request_id"), "route", c.FullPath(), "class", safelog.Class(e))
 		dbError(c, e)
 		return
 	}
@@ -136,7 +137,7 @@ func (s *Service) CancelTransfer(c *gin.Context) {
 	actor, _ := authz.Principal(c)
 	d, _ := json.Marshal(in)
 	if e := s.q.CancelTransfer(c.Request.Context(), database.CancelTransferParams{Data: d, Actor: actor.ID}); e != nil {
-		slog.Error("warehouse transfer failed", "error", e)
+		slog.Error("warehouse transfer failed", "request_id", c.GetString("request_id"), "route", c.FullPath(), "class", safelog.Class(e))
 		dbError(c, e)
 		return
 	}

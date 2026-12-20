@@ -2,6 +2,7 @@ package reports
 
 import (
 	"context"
+	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/safelog"
 	"log/slog"
 	"net/url"
 	"time"
@@ -62,7 +63,7 @@ func (h *Handler) report(c *gin.Context, definition Definition) {
 	defer cancel()
 	response, err := h.service.Run(ctx, definition, filter)
 	if err != nil {
-		slog.Error("report unavailable", "report", definition.ID, "error", err)
+		slog.Error("report unavailable", "report", definition.ID, "request_id", c.GetString("request_id"), "class", safelog.Class(err))
 		reportError(c, 503, "report_unavailable", "The report could not be loaded. Please try again.")
 		return
 	}

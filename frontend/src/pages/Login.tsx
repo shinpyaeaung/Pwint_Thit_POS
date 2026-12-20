@@ -7,7 +7,7 @@ import { pagePermission } from '@/permissions'
 import { requestJSON } from '@/services/api'
 
 type OTPResponse = { message: string; challenge_id?: string; expires_at?: string; resend_after_seconds?: number }
-function secondsUntil(value?: string) { return value ? Math.max(0, Math.ceil((Date.parse(value) - Date.now()) / 1000)) : 0 }
+function secondsUntil(now: number, value?: string) { return value ? Math.max(0, Math.ceil((Date.parse(value) - now) / 1000)) : 0 }
 const otpStorageKey = 'pwint-thit-otp-login'
 type Challenge = OTPResponse & { resendAt: string }
 type PendingLogin = { email: string; challenge: Challenge }
@@ -29,20 +29,26 @@ function saveLogin(pending: PendingLogin | null) {
   } catch { /* Storage may be disabled. Keep the current form usable. */ }
 }
 
+async function sendCode(path: '/auth/request-otp' | '/auth/resend-otp', body: { email: string; challenge_id?: string }) {
+  const data = await requestJSON<OTPResponse>(path, { method: 'POST', body: JSON.stringify(body) })
+  return { data, receivedAt: Date.now() }
+}
+
 export default function Login() {
   const [initial] = useState(storedLogin)
   const [email, setEmail] = useState(initial?.email || '')
   const [challenge, setChallenge] = useState<Challenge | null>(initial?.challenge || null)
   const [otp, setOtp] = useState('')
-  const [, tick] = useState(0)
-  const remaining = secondsUntil(challenge?.expires_at)
-  const resendRemaining = secondsUntil(challenge?.resendAt)
+  const [now, setNow] = useState(Date.now)
+  const remaining = secondsUntil(now, challenge?.expires_at)
+  const resendRemaining = secondsUntil(now, challenge?.resendAt)
   const client = useQueryClient()
   const otpRef = useRef<HTMLInputElement>(null)
-  function received(data: OTPResponse) {
+  function received({ data, receivedAt }: Awaited<ReturnType<typeof sendCode>>) {
+    setNow(receivedAt)
     const next = {
       ...challenge, ...data,
-      resendAt: new Date(Date.now() + (data.resend_after_seconds ?? 60) * 1000).toISOString(),
+      resendAt: new Date(receivedAt + (data.resend_after_seconds ?? 60) * 1000).toISOString(),
     }
     saveLogin({ email, challenge: next })
     setChallenge(next)
@@ -50,7 +56,7 @@ export default function Login() {
     verify.reset()
   }
   const request = useMutation({
-    mutationFn: () => requestJSON<OTPResponse>('/auth/request-otp', { method: 'POST', body: JSON.stringify({ email }) }),
+    mutationFn: () => sendCode('/auth/request-otp', { email }),
     onSuccess: received,
   })
   const verify = useMutation({
@@ -64,13 +70,13 @@ export default function Login() {
     },
   })
   const resend = useMutation({
-    mutationFn: () => requestJSON<OTPResponse>('/auth/resend-otp', { method: 'POST', body: JSON.stringify({ email, challenge_id: challenge?.challenge_id }) }),
+    mutationFn: () => sendCode('/auth/resend-otp', { email, challenge_id: challenge?.challenge_id }),
     onSuccess: received,
   })
   useEffect(() => {
     if (!challenge) return
     otpRef.current?.focus()
-    const timer = window.setInterval(() => tick(value => value + 1), 1000)
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [challenge])
   function submitEmail(event: FormEvent) { event.preventDefault(); if (!request.isPending) request.mutate() }

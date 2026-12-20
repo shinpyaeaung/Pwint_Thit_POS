@@ -317,3 +317,9 @@ Deployment: `make up` rebuilt the app and completed the migration service succes
 ## 2026-12-20 • production batch 1, Phase 0
 
 Read [production progress](production-progress.md) and [audit](production-readiness-audit.md) before continuing. Baseline 60f5d35 passed all four Make targets using disposable databases, with one login purity warning. No application changes. Migration 53 adds email OTP. The next authorized work in this batch is Phase 1 only. Preserve all business data and the approved v1.2 workflows.
+
+## 2026-12-20 • production batch 1, Phase 1
+
+Completed after fd2f982. Logging now uses static routes and failure classes. Delivery configuration rejects the sample secret with an enabled sender. JSON type matching, staff conflict messages and OTP timer purity corrected. All Phase 1 gates passed including 40 production-bundle browser cases. No business data, schema, deployment or permission changes. See [progress](production-progress.md) for the master plan location, checkpoint and next batch, and [audit](production-readiness-audit.md) for findings and evidence.
+
+Stop here. On “continue next phase” reconcile Git first, then resume Phase 2 and only proceed to Phase 3 if its prerequisite is complete. Keep automated delivery mocked and preserve existing volumes. No live changes approved.
