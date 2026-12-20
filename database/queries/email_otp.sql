@@ -45,3 +45,18 @@ SELECT id,username,display_name,role_code,is_active,email FROM app.users ORDER B
 SELECT id, expires_at, resend_available_at FROM app.email_otp_challenges
 WHERE user_id=$1 AND email=$2 AND verified_at IS NULL
 AND resend_available_at > clock_timestamp() FOR UPDATE;
+
+-- name: InactiveOTPReceipt :one
+INSERT INTO app.otp_response_cooldowns AS r(key_hash) VALUES ($1)
+ON CONFLICT(key_hash) DO UPDATE SET
+ id=CASE WHEN r.resend_available_at>now() THEN r.id ELSE excluded.id END,
+ expires_at=CASE WHEN r.resend_available_at>now() THEN r.expires_at ELSE excluded.expires_at END,
+ resend_available_at=CASE WHEN r.resend_available_at>now() THEN r.resend_available_at ELSE excluded.resend_available_at END
+RETURNING id,expires_at,resend_available_at;
+
+-- name: LockInactiveOTPReceipt :one
+SELECT resend_available_at FROM app.otp_response_cooldowns WHERE key_hash=$1 AND id=$2 FOR UPDATE;
+
+-- name: RefreshInactiveOTPReceipt :one
+UPDATE app.otp_response_cooldowns SET expires_at=DEFAULT,resend_available_at=DEFAULT
+WHERE key_hash=$1 AND id=$2 RETURNING expires_at;

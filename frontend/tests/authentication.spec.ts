@@ -57,12 +57,14 @@ test('owner creates staff and grants then revokes access', async ({ page, browse
   await page.goto('/users')
   await page.getByRole('button', { name: 'New staff account' }).click()
   const name = `staff-${Date.now()}`
-  await page.getByLabel('Display name', { exact: true }).fill('New Operator')
+  const display = `O'Neil <em>Operator</em> ${name}`
+  await page.getByLabel('Display name', { exact: true }).fill(display)
   await page.getByLabel('Username', { exact: true }).fill(name)
   await page.getByLabel('Email address').fill(name + '@example.com')
   await page.getByLabel('Initial password', { exact: true }).fill(testPassword)
   await page.getByRole('button', { name: 'Create Staff Admin' }).click()
   await expect(page.getByText('Staff account created.')).toBeVisible()
+  await expect(page.getByText(display, { exact: true }).first()).toBeVisible()
   await page.getByRole('button', { name: `Manage permissions for ${name}` }).click()
   const editor = page.getByRole('dialog', { name: `Permissions for ${name}` })
   await editor.getByRole('checkbox', { name: /^users.manage/ }).check()

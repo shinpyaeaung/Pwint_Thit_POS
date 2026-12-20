@@ -10,15 +10,17 @@ For the running container stack use `docker-compose exec backend ./create-admin 
 
 With the test sender, use the email address on the Resend account. For other recipients, configure a verified sending domain. Run `make up` after changing backend environment variables. Open the newest message in Gmail if it groups several codes together. Refreshing the same tab restores the pending email, challenge ID and timer deadlines from session storage. The code itself is cleared. Choosing **Use another email** or signing in clears the saved challenge.
 
-The legacy `POST /api/v1/auth/login` endpoint still accepts passwords for compatibility. The login page uses email codes.
+The legacy `POST /api/v1/auth/login` endpoint is absent by default. Staging and production ignore any attempt to enable it. Only a loopback-bound API with explicit `APP_ENV=development` and `ENABLE_LEGACY_PASSWORD_LOGIN=true` can enable it through configuration. Compose binds the backend on all container interfaces and does not forward this switch. Isolated test fixtures opt in directly. Do not expose the developer server through a tunnel or shared proxy. Existing hashes are retained. Staff creation in OTP-only mode requires an email and rejects passwords.
+
+See [rollout and operator recovery](security-hardening.md) before changing any deployed environment.
 
 ## Session security
 
 Only registered, active users with a configured email can request a six-digit OTP. OTPs use `crypto/rand`, expire after five minutes, are single-use, and are stored only as HMAC-SHA256 digests using `OTP_HMAC_SECRET`. Verification allows five attempts. Requests are throttled per IP and email, and resend is limited to once per 60 seconds. Login creates a random 256-bit opaque session token; PostgreSQL stores only its SHA-256 digest. The browser receives an HttpOnly, SameSite=Strict cookie scoped to `/api/v1`. Sessions expire after eight hours; logout revokes them server-side and clears the cookie. Tokens and OTPs are never stored in localStorage, returned in JSON, or written to logs.
 
-`APP_ENV=production` enables Secure cookies and requires explicit HTTPS `ALLOWED_ORIGINS`, comma-separated without trailing slashes. Serve the frontend and `/api` on the same HTTPS origin. Unsafe requests require a matching Origin and `X-Pwint-Thit-Request: 1`; the frontend adds the header automatically. No cross-origin API access is enabled. The development origins cover localhost/127.0.0.1 on 5173 and 8088.
+`APP_ENV=staging` or `APP_ENV=production` enables Secure cookies and requires explicit HTTPS `ALLOWED_ORIGINS`, comma-separated without trailing slashes. Serve the frontend and `/api` on the same HTTPS origin. Unsafe requests require a matching Origin and `X-Pwint-Thit-Request: 1`; the frontend adds the header automatically. No cross-origin API access is enabled. The development origins cover localhost/127.0.0.1 on 5173 and 8088.
 
-OTP request throttles persist in PostgreSQL at five requests per normalized email and five per connection IP in 15 minutes. Behind the current proxy the IP limit is shared because forwarded client IP headers are deliberately untrusted. Redis is not required.
+OTP request throttles persist in PostgreSQL at five requests per normalized email and 60 per connection IP across request and resend in 15 minutes. Behind the current proxy the IP limit is shared because forwarded client IP headers are deliberately untrusted. Redis is not required.
 
 ## API
 

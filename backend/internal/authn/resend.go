@@ -47,7 +47,10 @@ func (s ResendSender) SendOTP(ctx context.Context, to, code string) error {
 	if client == nil {
 		client = &http.Client{Timeout: 8 * time.Second}
 	}
-	resp, err := client.Do(req)
+	// Never forward a code or bearer credential to a redirect destination.
+	delivery := *client
+	delivery.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := delivery.Do(req)
 	if err != nil {
 		return err
 	}

@@ -98,6 +98,28 @@ func (q *Queries) FindActiveUserByEmail(ctx context.Context, lower string) (Find
 	return i, err
 }
 
+const inactiveOTPReceipt = `-- name: InactiveOTPReceipt :one
+INSERT INTO app.otp_response_cooldowns AS r(key_hash) VALUES ($1)
+ON CONFLICT(key_hash) DO UPDATE SET
+ id=CASE WHEN r.resend_available_at>now() THEN r.id ELSE excluded.id END,
+ expires_at=CASE WHEN r.resend_available_at>now() THEN r.expires_at ELSE excluded.expires_at END,
+ resend_available_at=CASE WHEN r.resend_available_at>now() THEN r.resend_available_at ELSE excluded.resend_available_at END
+RETURNING id,expires_at,resend_available_at
+`
+
+type InactiveOTPReceiptRow struct {
+	ID                pgtype.UUID
+	ExpiresAt         pgtype.Timestamptz
+	ResendAvailableAt pgtype.Timestamptz
+}
+
+func (q *Queries) InactiveOTPReceipt(ctx context.Context, keyHash []byte) (InactiveOTPReceiptRow, error) {
+	row := q.db.QueryRow(ctx, inactiveOTPReceipt, keyHash)
+	var i InactiveOTPReceiptRow
+	err := row.Scan(&i.ID, &i.ExpiresAt, &i.ResendAvailableAt)
+	return i, err
+}
+
 const invalidateActiveOTPChallenges = `-- name: InvalidateActiveOTPChallenges :exec
 UPDATE app.email_otp_challenges SET verified_at=clock_timestamp()
 WHERE user_id=$1 AND verified_at IS NULL
@@ -146,6 +168,22 @@ func (q *Queries) ListUsersWithEmail(ctx context.Context) ([]ListUsersWithEmailR
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockInactiveOTPReceipt = `-- name: LockInactiveOTPReceipt :one
+SELECT resend_available_at FROM app.otp_response_cooldowns WHERE key_hash=$1 AND id=$2 FOR UPDATE
+`
+
+type LockInactiveOTPReceiptParams struct {
+	KeyHash []byte
+	ID      pgtype.UUID
+}
+
+func (q *Queries) LockInactiveOTPReceipt(ctx context.Context, arg LockInactiveOTPReceiptParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, lockInactiveOTPReceipt, arg.KeyHash, arg.ID)
+	var resend_available_at pgtype.Timestamptz
+	err := row.Scan(&resend_available_at)
+	return resend_available_at, err
 }
 
 const lockOTPChallenge = `-- name: LockOTPChallenge :one
@@ -237,6 +275,23 @@ DELETE FROM app.email_otp_challenges WHERE created_at<clock_timestamp()-interval
 func (q *Queries) PruneOTPChallenges(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, pruneOTPChallenges)
 	return err
+}
+
+const refreshInactiveOTPReceipt = `-- name: RefreshInactiveOTPReceipt :one
+UPDATE app.otp_response_cooldowns SET expires_at=DEFAULT,resend_available_at=DEFAULT
+WHERE key_hash=$1 AND id=$2 RETURNING expires_at
+`
+
+type RefreshInactiveOTPReceiptParams struct {
+	KeyHash []byte
+	ID      pgtype.UUID
+}
+
+func (q *Queries) RefreshInactiveOTPReceipt(ctx context.Context, arg RefreshInactiveOTPReceiptParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, refreshInactiveOTPReceipt, arg.KeyHash, arg.ID)
+	var expires_at pgtype.Timestamptz
+	err := row.Scan(&expires_at)
+	return expires_at, err
 }
 
 const replaceOTPChallenge = `-- name: ReplaceOTPChallenge :one

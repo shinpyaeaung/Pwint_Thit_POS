@@ -81,6 +81,7 @@ type Querier interface {
 	GetTransfer(ctx context.Context, arg GetTransferParams) ([]byte, error)
 	GrantPermission(ctx context.Context, arg GrantPermissionParams) error
 	HasPermission(ctx context.Context, arg HasPermissionParams) (bool, error)
+	InactiveOTPReceipt(ctx context.Context, keyHash []byte) (InactiveOTPReceiptRow, error)
 	InsertProduct(ctx context.Context, data []byte) (pgtype.UUID, error)
 	InsertPurchase(ctx context.Context, arg InsertPurchaseParams) (pgtype.UUID, error)
 	InsertPurchaseItem(ctx context.Context, arg InsertPurchaseItemParams) error
@@ -110,6 +111,7 @@ type Querier interface {
 	LockBrand(ctx context.Context, id pgtype.UUID) (LockBrandRow, error)
 	LockCategory(ctx context.Context, id pgtype.UUID) (LockCategoryRow, error)
 	LockCostPurchaseItems(ctx context.Context, shipmentID pgtype.UUID) ([]pgtype.UUID, error)
+	LockInactiveOTPReceipt(ctx context.Context, arg LockInactiveOTPReceiptParams) (pgtype.Timestamptz, error)
 	LockLoginUser(ctx context.Context, id pgtype.UUID) (LockLoginUserRow, error)
 	LockOTPChallenge(ctx context.Context, id pgtype.UUID) (LockOTPChallengeRow, error)
 	LockOTPUser(ctx context.Context, id pgtype.UUID) (LockOTPUserRow, error)
@@ -163,6 +165,7 @@ type Querier interface {
 	RecordAuthAudit(ctx context.Context, arg RecordAuthAuditParams) error
 	RecordProductAudit(ctx context.Context, arg RecordProductAuditParams) error
 	RecordSupplierPayment(ctx context.Context, arg RecordSupplierPaymentParams) (pgtype.UUID, error)
+	RefreshInactiveOTPReceipt(ctx context.Context, arg RefreshInactiveOTPReceiptParams) (pgtype.Timestamptz, error)
 	RemoveProductUnits(ctx context.Context, arg RemoveProductUnitsParams) error
 	ReplaceOTPChallenge(ctx context.Context, arg ReplaceOTPChallengeParams) (ReplaceOTPChallengeRow, error)
 	ReportCurrency(ctx context.Context, arg ReportCurrencyParams) ([]byte, error)

@@ -102,7 +102,7 @@ func runBrowserIntegration(t *testing.T, accountSuite bool) {
 		_, _ = io.WriteString(w, sender.code())
 	}))
 	defer mailbox.Close()
-	router := httpapi.New(q, slog.New(slog.NewJSONHandler(io.Discard, nil)), authz.New(q), authn.New(pool, authn.Options{EmailSender: sender, OTPHMACSecret: []byte(secret), AllowedOrigins: []string{origin}}))
+	router := httpapi.New(q, slog.New(slog.NewJSONHandler(io.Discard, nil)), authz.New(q), authn.New(pool, authn.Options{LegacyPasswordLogin: true, EmailSender: sender, OTPHMACSecret: []byte(secret), AllowedOrigins: []string{origin}}))
 	products.New(pool).Register(router, authz.New(q))
 	suppliers.New(pool).Register(router, authz.New(q))
 	purchasing.New(pool).Register(router, authz.New(q))

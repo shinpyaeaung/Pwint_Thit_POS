@@ -36,7 +36,7 @@ func TestAuthenticationIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := database.New(conn)
-	router := httpapi.New(q, slog.New(slog.NewJSONHandler(io.Discard, nil)), authz.New(q), authn.New(conn, authn.Options{SecureCookie: true, AllowedOrigins: []string{"https://app.test"}}))
+	router := httpapi.New(q, slog.New(slog.NewJSONHandler(io.Discard, nil)), authz.New(q), authn.New(conn, authn.Options{LegacyPasswordLogin: true, SecureCookie: true, AllowedOrigins: []string{"https://app.test"}}))
 	request := func(method, path, body string, cookie *http.Cookie, origin string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))

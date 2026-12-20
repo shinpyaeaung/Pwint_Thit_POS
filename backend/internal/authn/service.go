@@ -32,10 +32,11 @@ type DB interface {
 	Begin(context.Context) (pgx.Tx, error)
 }
 type Options struct {
-	SecureCookie   bool
-	AllowedOrigins []string
-	OTPHMACSecret  []byte
-	EmailSender    EmailSender
+	LegacyPasswordLogin bool
+	SecureCookie        bool
+	AllowedOrigins      []string
+	OTPHMACSecret       []byte
+	EmailSender         EmailSender
 }
 type Service struct {
 	db          DB
@@ -56,9 +57,9 @@ var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 func ValidUsername(s string) bool { return usernamePattern.MatchString(s) }
 func ValidEmail(s string) bool    { return len(s) <= 254 && emailPattern.MatchString(s) }
 
-func (s *Service) otpHash(code string) []byte {
+func (s *Service) otpHash(email, code string) []byte {
 	h := hmac.New(sha256.New, s.otpSecret)
-	_, _ = h.Write([]byte(code))
+	_, _ = h.Write([]byte(email + "\x00" + code))
 	return h.Sum(nil)
 }
 func otpCode() (string, error) {
@@ -112,7 +113,13 @@ func decode(c *gin.Context, value any) bool {
 	}
 	return true
 }
+func (s *Service) PasswordLoginEnabled() bool { return s.options.LegacyPasswordLogin }
+
 func (s *Service) Login(c *gin.Context) {
+	if !s.PasswordLoginEnabled() {
+		fail(c, http.StatusNotFound, "not_found", "The requested endpoint does not exist.")
+		return
+	}
 	var input struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
@@ -218,6 +225,38 @@ func (s *Service) Login(c *gin.Context) {
 	c.JSON(200, gin.H{"message": "Signed in."})
 }
 
+// Share the address budget across both delivery endpoints. The connection
+// budget also bounds traffic behind a proxy without trusting forwarded headers.
+func (s *Service) deliveryBudget(c *gin.Context, ctx context.Context, email string) []byte {
+	if err := s.q.PruneLoginAttempts(ctx); err != nil {
+		unavailable(c)
+		return nil
+	}
+	peer := sha256.Sum256([]byte("otp-peer:" + c.ClientIP()))
+	addr := sha256.Sum256([]byte("otp:" + email))
+	for _, limit := range []struct {
+		key []byte
+		max int32
+	}{{peer[:], 60}, {addr[:], 5}} {
+		n, err := s.q.ConsumeLoginAttempt(ctx, limit.key)
+		if err != nil {
+			unavailable(c)
+			return nil
+		}
+		if n > limit.max {
+			c.Header("Retry-After", "900")
+			fail(c, 429, "too_many_attempts", "Too many code requests. Try again later.")
+			return nil
+		}
+	}
+	return addr[:]
+}
+
+func acceptedOTP(c *gin.Context, id pgtype.UUID, expires, available time.Time) {
+	wait := max(0, min(60, int(time.Until(available).Seconds())+1))
+	c.JSON(http.StatusAccepted, gin.H{"message": "If the account is registered and active, use the most recent code.", "challenge_id": id, "expires_at": expires.UTC().Format(time.RFC3339), "resend_after_seconds": wait})
+}
+
 func (s *Service) RequestOTP(c *gin.Context) {
 	var in struct {
 		Email string `json:"email"`
@@ -232,26 +271,18 @@ func (s *Service) RequestOTP(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
-	if err := s.q.PruneLoginAttempts(ctx); err != nil {
-		unavailable(c)
+	key := s.deliveryBudget(c, ctx, in.Email)
+	if key == nil {
 		return
 	}
-	for _, key := range []string{"ip:" + c.ClientIP(), "otp:" + in.Email} {
-		h := sha256.Sum256([]byte(key))
-		count, err := s.q.ConsumeLoginAttempt(ctx, h[:])
+	user, err := s.q.FindActiveUserByEmail(ctx, in.Email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		receipt, err := s.q.InactiveOTPReceipt(ctx, key)
 		if err != nil {
 			unavailable(c)
 			return
 		}
-		if count > 5 {
-			c.Header("Retry-After", "900")
-			fail(c, 429, "too_many_attempts", "Too many code requests. Try again later.")
-			return
-		}
-	}
-	user, err := s.q.FindActiveUserByEmail(ctx, in.Email)
-	if errors.Is(err, pgx.ErrNoRows) {
-		c.JSON(http.StatusAccepted, gin.H{"message": "If the account is registered and active, a verification code has been sent."})
+		acceptedOTP(c, receipt.ID, receipt.ExpiresAt.Time, receipt.ResendAvailableAt.Time)
 		return
 	}
 	if err != nil {
@@ -273,7 +304,7 @@ func (s *Service) RequestOTP(c *gin.Context) {
 	// A page reload or second tab must not invalidate the code just sent.
 	recent, lookupErr := q.LockRecentOTP(ctx, database.LockRecentOTPParams{UserID: user.ID, Email: in.Email})
 	if lookupErr == nil {
-		c.JSON(http.StatusAccepted, gin.H{"message": "Use the most recent code.", "challenge_id": recent.ID, "expires_at": recent.ExpiresAt.Time.UTC().Format(time.RFC3339), "resend_after_seconds": int(time.Until(recent.ResendAvailableAt.Time).Seconds()) + 1})
+		acceptedOTP(c, recent.ID, recent.ExpiresAt.Time, recent.ResendAvailableAt.Time)
 		return
 	}
 	if !errors.Is(lookupErr, pgx.ErrNoRows) {
@@ -284,7 +315,7 @@ func (s *Service) RequestOTP(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	challenge, err := q.CreateOTPChallenge(ctx, database.CreateOTPChallengeParams{UserID: user.ID, Email: in.Email, OtpHash: s.otpHash(code)})
+	challenge, err := q.CreateOTPChallenge(ctx, database.CreateOTPChallengeParams{UserID: user.ID, Email: in.Email, OtpHash: s.otpHash(in.Email, code)})
 	if err != nil {
 		unavailable(c)
 		return
@@ -301,7 +332,7 @@ func (s *Service) RequestOTP(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	c.JSON(http.StatusAccepted, gin.H{"message": "A verification code has been sent.", "challenge_id": challenge.ID, "expires_at": challenge.ExpiresAt.Time.UTC().Format(time.RFC3339), "resend_after_seconds": 60})
+	acceptedOTP(c, challenge.ID, challenge.ExpiresAt.Time, challenge.ResendAvailableAt.Time)
 }
 
 func (s *Service) VerifyOTP(c *gin.Context) {
@@ -347,7 +378,7 @@ func (s *Service) VerifyOTP(c *gin.Context) {
 		fail(c, 401, "invalid_code", "That verification code is invalid or expired.")
 		return
 	}
-	if !hmac.Equal(challenge.OtpHash, s.otpHash(in.OTP)) {
+	if !hmac.Equal(challenge.OtpHash, s.otpHash(in.Email, in.OTP)) {
 		if err = q.FailOTPAttempt(ctx, id); err != nil {
 			unavailable(c)
 			return
@@ -412,6 +443,10 @@ func (s *Service) ResendOTP(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
+	key := s.deliveryBudget(c, ctx, in.Email)
+	if key == nil {
+		return
+	}
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		unavailable(c)
@@ -420,7 +455,12 @@ func (s *Service) ResendOTP(c *gin.Context) {
 	defer tx.Rollback(context.Background())
 	q := s.q.WithTx(tx)
 	challenge, err := q.LockOTPChallenge(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) || challenge.Email != in.Email || challenge.VerifiedAt.Valid {
+	inactive := errors.Is(err, pgx.ErrNoRows)
+	available := challenge.ResendAvailableAt
+	if inactive {
+		available, err = q.LockInactiveOTPReceipt(ctx, database.LockInactiveOTPReceiptParams{KeyHash: key, ID: id})
+	}
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !inactive && (challenge.Email != in.Email || challenge.VerifiedAt.Valid)) {
 		fail(c, 400, "invalid_challenge", "Request a new verification code.")
 		return
 	}
@@ -428,10 +468,19 @@ func (s *Service) ResendOTP(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	if challenge.ResendAvailableAt.Valid && time.Now().Before(challenge.ResendAvailableAt.Time) {
-		seconds := int(time.Until(challenge.ResendAvailableAt.Time).Seconds()) + 1
+	if available.Valid && time.Now().Before(available.Time) {
+		seconds := int(time.Until(available.Time).Seconds()) + 1
 		c.Header("Retry-After", strconv.Itoa(seconds))
 		fail(c, 429, "resend_cooldown", "Please wait before requesting another code.")
+		return
+	}
+	if inactive {
+		expires, err := q.RefreshInactiveOTPReceipt(ctx, database.RefreshInactiveOTPReceiptParams{KeyHash: key, ID: id})
+		if err != nil || tx.Commit(ctx) != nil {
+			unavailable(c)
+			return
+		}
+		acceptedOTP(c, id, expires.Time, expires.Time.Add(-4*time.Minute))
 		return
 	}
 	user, err := q.LockOTPUser(ctx, challenge.UserID)
@@ -444,7 +493,7 @@ func (s *Service) ResendOTP(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	updated, err := q.ReplaceOTPChallenge(ctx, database.ReplaceOTPChallengeParams{ID: id, OtpHash: s.otpHash(code)})
+	updated, err := q.ReplaceOTPChallenge(ctx, database.ReplaceOTPChallengeParams{ID: id, OtpHash: s.otpHash(in.Email, code)})
 	if err != nil {
 		unavailable(c)
 		return
@@ -457,7 +506,7 @@ func (s *Service) ResendOTP(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	c.JSON(http.StatusAccepted, gin.H{"message": "A new verification code has been sent.", "expires_at": updated.ExpiresAt.Time.UTC().Format(time.RFC3339), "resend_after_seconds": 60})
+	acceptedOTP(c, id, updated.ExpiresAt.Time, updated.ResendAvailableAt.Time)
 }
 
 func sessionToken() (string, error) {
@@ -523,7 +572,7 @@ func (s *Service) Current(c *gin.Context) {
 	if codes == nil {
 		codes = []string{}
 	}
-	c.JSON(200, gin.H{"user": gin.H{"id": user.ID, "username": user.Username, "display_name": user.DisplayName, "role": user.RoleCode, "permissions": codes}})
+	c.JSON(200, gin.H{"user": gin.H{"id": user.ID, "username": user.Username, "display_name": user.DisplayName, "role": user.RoleCode, "permissions": codes, "legacy_password_login": s.PasswordLoginEnabled()}})
 }
 func (s *Service) Users(c *gin.Context) {
 	rows, err := s.q.ListUsersWithEmail(c.Request.Context())
@@ -554,7 +603,11 @@ func (s *Service) CreateStaff(c *gin.Context) {
 		fail(c, 400, "invalid_user", "Enter a valid username and display name.")
 		return
 	}
-	if in.Email != "" && !ValidEmail(in.Email) {
+	if !s.PasswordLoginEnabled() && in.Password != "" {
+		fail(c, 400, "password_disabled", "Create this account using an email address only.")
+		return
+	}
+	if (in.Email != "" || !s.PasswordLoginEnabled()) && !ValidEmail(in.Email) {
 		fail(c, 400, "invalid_email", "Enter a valid email address.")
 		return
 	}

@@ -60,7 +60,9 @@ func New(db DatabaseChecker, logger *slog.Logger, authorization *authz.Service, 
 	if len(authentication) > 0 && authentication[0] != nil {
 		a := authentication[0]
 		r.Use(a.SameOrigin())
-		r.POST("/api/v1/auth/login", a.Login)
+		if a.PasswordLoginEnabled() {
+			r.POST("/api/v1/auth/login", a.Login)
+		}
 		r.POST("/api/v1/auth/request-otp", a.RequestOTP)
 		r.POST("/api/v1/auth/verify-otp", a.VerifyOTP)
 		r.POST("/api/v1/auth/resend-otp", a.ResendOTP)

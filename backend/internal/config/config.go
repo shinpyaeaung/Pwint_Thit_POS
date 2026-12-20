@@ -11,24 +11,26 @@ import (
 )
 
 type Config struct {
-	Environment     string
-	HTTPAddr        string
-	DatabaseURL     string
-	LogLevel        slog.Level
-	AllowedOrigins  []string
-	SecureCookie    bool
-	ResendAPIKey    string
-	ResendFromEmail string
-	ResendBaseURL   string
-	OTPHMACSecret   string
+	Environment         string
+	HTTPAddr            string
+	DatabaseURL         string
+	LogLevel            slog.Level
+	AllowedOrigins      []string
+	SecureCookie        bool
+	LegacyPasswordLogin bool
+	ResendAPIKey        string
+	ResendFromEmail     string
+	ResendBaseURL       string
+	OTPHMACSecret       string
 }
 
 func Load() (Config, error) {
 	c := Config{Environment: value("APP_ENV", "development"), HTTPAddr: value("HTTP_ADDR", "127.0.0.1:8080"), DatabaseURL: os.Getenv("DATABASE_URL"), ResendAPIKey: os.Getenv("RESEND_API_KEY"), ResendFromEmail: value("RESEND_FROM_EMAIL", "onboarding@resend.dev"), ResendBaseURL: value("RESEND_BASE_URL", "https://api.resend.com"), OTPHMACSecret: os.Getenv("OTP_HMAC_SECRET")}
-	if c.Environment != "development" && c.Environment != "test" && c.Environment != "production" {
-		return c, fmt.Errorf("APP_ENV must be development, test, or production")
+	if c.Environment != "development" && c.Environment != "test" && c.Environment != "staging" && c.Environment != "production" {
+		return c, fmt.Errorf("APP_ENV must be development, test, staging, or production")
 	}
-	if _, _, err := net.SplitHostPort(c.HTTPAddr); err != nil {
+	host, _, err := net.SplitHostPort(c.HTTPAddr)
+	if err != nil {
 		return c, fmt.Errorf("HTTP_ADDR must be host:port")
 	}
 	u, err := url.Parse(c.DatabaseURL)
@@ -38,15 +40,17 @@ func Load() (Config, error) {
 	if err := c.LogLevel.UnmarshalText([]byte(value("LOG_LEVEL", "info"))); err != nil {
 		return c, fmt.Errorf("LOG_LEVEL must be debug, info, warn, or error")
 	}
-	c.SecureCookie = c.Environment == "production"
+	c.SecureCookie = c.Environment == "production" || c.Environment == "staging"
+	// The external switch is meaningful only on a local, explicitly selected developer server.
+	c.LegacyPasswordLogin = os.Getenv("APP_ENV") == "development" && net.ParseIP(host).IsLoopback() && os.Getenv("ENABLE_LEGACY_PASSWORD_LOGIN") == "true"
 	origins := os.Getenv("ALLOWED_ORIGINS")
-	if origins == "" && c.Environment != "production" {
+	if origins == "" && !c.SecureCookie {
 		origins = "http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8088,http://localhost:8088"
 	}
 	if origins == "" {
-		return c, fmt.Errorf("ALLOWED_ORIGINS is required in production")
+		return c, fmt.Errorf("ALLOWED_ORIGINS is required in staging and production")
 	}
-	if c.Environment == "production" || c.ResendAPIKey != "" {
+	if c.SecureCookie || c.ResendAPIKey != "" {
 		if err := validateDelivery(c); err != nil {
 			return c, err
 		}
@@ -58,7 +62,7 @@ func Load() (Config, error) {
 		origin = strings.TrimSpace(origin)
 		u, err := url.Parse(origin)
 		if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") || (c.SecureCookie && u.Scheme != "https") {
-			return c, fmt.Errorf("ALLOWED_ORIGINS must contain explicit origins; production requires HTTPS")
+			return c, fmt.Errorf("ALLOWED_ORIGINS must contain explicit origins; staging and production require HTTPS")
 		}
 		c.AllowedOrigins = append(c.AllowedOrigins, origin)
 	}
@@ -88,7 +92,7 @@ func validateDelivery(c Config) error {
 		return fmt.Errorf("invalid RESEND_BASE_URL")
 	}
 	local := u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback()
-	if u.Scheme != "https" && !(c.Environment != "production" && u.Scheme == "http" && local) {
+	if u.Scheme != "https" && !(!c.SecureCookie && u.Scheme == "http" && local) {
 		return fmt.Errorf("RESEND_BASE_URL requires HTTPS except for local test servers outside production")
 	}
 	return nil

@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -64,15 +65,25 @@ func TestEmailOTPLogin(t *testing.T) {
 		return w
 	}
 	missing := request("POST", "/api/v1/auth/request-otp", `{"email":"missing@example.com"}`, nil, http.StatusAccepted)
-	if strings.Contains(missing.Body.String(), "challenge_id") {
-		t.Fatal("user enumeration leaked challenge")
+	var receipt struct {
+		ID      string `json:"challenge_id"`
+		Message string `json:"message"`
 	}
+	if json.Unmarshal(missing.Body.Bytes(), &receipt) != nil || receipt.ID == "" || len(sender.codes) != 0 {
+		t.Fatal("missing address must get only an inert receipt")
+	}
+	request("POST", "/api/v1/auth/resend-otp", `{"email":"missing@example.com","challenge_id":"`+receipt.ID+`"}`, nil, 429)
+	request("POST", "/api/v1/auth/verify-otp", `{"email":"missing@example.com","challenge_id":"`+receipt.ID+`","otp":"111111"}`, nil, 401)
+
 	var sent struct {
 		ChallengeID string `json:"challenge_id"`
 	}
 	body := request("POST", "/api/v1/auth/request-otp", `{"email":"otp-owner@example.com"}`, nil, http.StatusAccepted).Body.Bytes()
 	if err := json.Unmarshal(body, &sent); err != nil || sent.ChallengeID == "" {
 		t.Fatalf("missing challenge: %s", body)
+	}
+	if receipt.Message == "" || !strings.Contains(string(body), receipt.Message) {
+		t.Fatal("delivery acknowledgement differs")
 	}
 	repeat := request("POST", "/api/v1/auth/request-otp", `{"email":"otp-owner@example.com"}`, nil, http.StatusAccepted)
 	if !strings.Contains(repeat.Body.String(), sent.ChallengeID) || len(sender.codes) != 1 {
@@ -119,5 +130,65 @@ func TestEmailOTPLogin(t *testing.T) {
 		reject(wrong)
 	}
 	reject(sender.code())
+	request("POST", "/api/v1/auth/request-otp", `{"email":"otp-owner@example.com"}`, nil, 429)
+}
 
+func TestOTPProviderFailureAndRecovery(t *testing.T) {
+	ctx := context.Background()
+	conn := testutil.Database(t)
+	if err := migrate.Up(ctx, conn, os.DirFS("../../../database/migrations")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, `INSERT INTO app.users(username,display_name,password_hash,role_code,email,is_active) VALUES ('test-owner','Owner',$1,'SUPER_ADMIN','owner@example.test',true),('inactive','Inactive',$1,'STAFF_ADMIN','inactive@example.test',false)`, password.DummyHash); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/emails" {
+			t.Error("redirect was followed")
+			w.WriteHeader(500)
+			return
+		}
+		switch calls.Add(1) {
+		case 1:
+			w.Header().Set("Location", "/redirect")
+			w.WriteHeader(307)
+		case 2:
+			w.WriteHeader(503)
+		default:
+			w.WriteHeader(200)
+		}
+	}))
+	defer provider.Close()
+	q := database.New(conn)
+	sender := authn.ResendSender{APIKey: "fixture", From: "pos@example.test", BaseURL: provider.URL}
+	r := httpapi.New(q, slog.New(slog.NewJSONHandler(io.Discard, nil)), authz.New(q), authn.New(conn, authn.Options{AllowedOrigins: []string{"https://app.test"}, OTPHMACSecret: []byte(strings.Repeat("x", 32)), EmailSender: sender}))
+	submit := func(address string, header bool, want int) {
+		req := httptest.NewRequest("POST", "/api/v1/auth/request-otp", strings.NewReader(`{"email":"`+address+`"}`))
+		req.Header.Set("Origin", "https://app.test")
+		req.Header.Set("Content-Type", "application/json")
+		if header {
+			req.Header.Set("X-Pwint-Thit-Request", "1")
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("status %d, expected %d", w.Code, want)
+		}
+	}
+	submit("owner@example.test", false, 403)
+	submit("inactive@example.test", true, 202)
+	if calls.Load() != 0 {
+		t.Fatal("unexpected delivery")
+	}
+	submit("owner@example.test", true, 503)
+	submit("owner@example.test", true, 503)
+	var count int
+	if err := conn.QueryRow(ctx, "SELECT count(*) FROM app.email_otp_challenges").Scan(&count); err != nil || count != 0 {
+		t.Fatal("failed provider left a usable challenge")
+	}
+	submit("owner@example.test", true, 202)
+	if calls.Load() != 3 {
+		t.Fatal("recovery did not reach mock")
+	}
 }

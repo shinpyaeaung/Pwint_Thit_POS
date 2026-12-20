@@ -6,7 +6,7 @@ Read the owner’s `~/Downloads/PWINT_THIT_POS_PRODUCTION_MASTER_PLAN.md` (SHA-2
 |---|---|---|
 | 0 | Audit and baseline | COMPLETE |
 | 1 | Code quality and architecture | COMPLETE |
-| 2 | Security hardening | NOT STARTED |
+| 2 | Security hardening | COMPLETE |
 | 3 | Database and financial integrity | NOT STARTED |
 | 4 | Reliability and failure recovery | NOT STARTED |
 | 5 | Performance and load testing | NOT STARTED |
@@ -29,3 +29,7 @@ Phase 0 checkpoint `fd2f982`. Phase 1 started and finished 2026-12-20 on that re
 Changed backend/cmd/{create-admin,migrate}/main.go, backend/internal/{authn/service,config/config,httpapi/router,safelog/failure}.go and corresponding tests, backend/internal/receiving/transfers.go, backend/internal/reports/handlers.go, frontend/src/pages/Login.tsx, this record, production-readiness-audit.md and NEXT_SESSION_HANDOFF.md. See audit Phase 1 table for full evidence. make check, integration, production browser (40/40), module verification, backend build and focused race tests passed. Q1–Q4 resolved. S1, S2, D1, O1, O2, R1 and M1 remain open.
 
 **Batch 1 stopped after two phases.** On owner continuation start Phase 2 security hardening, then Phase 3 database and financial integrity if Phase 2 clears. No deployment approved.
+
+## Batch 2 • 2026-12-20
+
+Phase 2 started and finished 2026-12-20 on 1a84773 plus this checkpoint. [Security evidence and recovery](security-hardening.md). Changed API startup and route tests, authentication/config/router and tests, migration 54, OTP SQL and generated bindings, staff form/types and browser spec, dependency manifests and locks, Docker backend and Nginx, example env, integration runner, readiness SQL, README and authentication, audit, progress and handoff docs. make check PASS (13 frontend cases), make test-integration PASS (30 top-level including browser wrapper, browser subtests run separately), make test-e2e-production PASS 40/40. Frozen pnpm install, pnpm audit, go mod verify, govulncheck and nginx -t passed. No live delivery, rollout or credential changes. Deployment gates S1/S2/O2 remain open. Proceed to Phase 3 isolated integrity work.

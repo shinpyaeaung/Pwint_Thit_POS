@@ -92,3 +92,7 @@ Same local toolchain and disposable test setup as Phase 0. Working tree based on
 | make test-e2e-production (15:21:07–15:23:18) | PASS, 36 workflow and 4 account cases. Development E2E already passed at baseline and was not repeated for Phase 1. |
 
 Phase 1 gate met. Q1–Q4 closed in scope. S1, S2, D1, O1, O2, R1 and M1 remain open. No approval to launch.
+
+## Phase 2 • 2026-12-20
+
+On 1a84773 plus this checkpoint, make check (15:32:13), make test-integration (15:32:44), make test-e2e-production (15:32:54–15:35:10) passed. Browser runs separately in production preview, development mode omitted this phase. See [security report](security-hardening.md). S1 password policy resolved for the application, deployment still requires actual operator and client verification, valid sender, proxy throttling and session review. S2 direct dependency updates passed scans. O2 includes outstanding container package flags. Keep S1, S2 and O2 as P1 release holds for target verification, clean candidate images and fresh credentials. Phase 3 may proceed on disposable databases.

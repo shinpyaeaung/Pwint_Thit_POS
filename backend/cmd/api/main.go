@@ -68,17 +68,7 @@ func run() error {
 		return errors.New("database connection failed; check DATABASE_URL and PostgreSQL availability")
 	}
 	logger.Info("database connected")
-	q := database.New(pool)
-	authorization := authz.New(q)
-	router := httpapi.New(q, logger, authorization, authn.New(pool, authn.Options{SecureCookie: cfg.SecureCookie, AllowedOrigins: cfg.AllowedOrigins, OTPHMACSecret: []byte(cfg.OTPHMACSecret), EmailSender: authn.ResendSender{APIKey: cfg.ResendAPIKey, From: cfg.ResendFromEmail, BaseURL: cfg.ResendBaseURL}}))
-	products.New(pool).Register(router, authorization)
-	suppliers.New(pool).Register(router, authorization)
-	purchasing.New(pool).Register(router, authorization)
-	shipments.New(pool).Register(router, authorization)
-	receiving.New(pool).Register(router, authorization)
-	pos.New(pool).Register(router, authorization)
-	finance.New(pool).Register(router, authorization)
-	reports.Register(router, pool, authorization)
+	router := newRouter(pool, logger, cfg)
 	server := &http.Server{Addr: cfg.HTTPAddr, Handler: router, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	failures := make(chan error, 1)
 	go func() {
@@ -100,4 +90,19 @@ func run() error {
 	}
 	logger.Info("API stopped gracefully")
 	return nil
+}
+
+func newRouter(pool *pgxpool.Pool, logger *slog.Logger, cfg config.Config) *gin.Engine {
+	q := database.New(pool)
+	authorization := authz.New(q)
+	router := httpapi.New(q, logger, authorization, authn.New(pool, authn.Options{LegacyPasswordLogin: cfg.LegacyPasswordLogin && cfg.Environment == "development", SecureCookie: cfg.SecureCookie, AllowedOrigins: cfg.AllowedOrigins, OTPHMACSecret: []byte(cfg.OTPHMACSecret), EmailSender: authn.ResendSender{APIKey: cfg.ResendAPIKey, From: cfg.ResendFromEmail, BaseURL: cfg.ResendBaseURL}}))
+	products.New(pool).Register(router, authorization)
+	suppliers.New(pool).Register(router, authorization)
+	purchasing.New(pool).Register(router, authorization)
+	shipments.New(pool).Register(router, authorization)
+	receiving.New(pool).Register(router, authorization)
+	pos.New(pool).Register(router, authorization)
+	finance.New(pool).Register(router, authorization)
+	reports.Register(router, pool, authorization)
+	return router
 }

@@ -323,3 +323,7 @@ Read [production progress](production-progress.md) and [audit](production-readin
 Completed after fd2f982. Logging now uses static routes and failure classes. Delivery configuration rejects the sample secret with an enabled sender. JSON type matching, staff conflict messages and OTP timer purity corrected. All Phase 1 gates passed including 40 production-bundle browser cases. No business data, schema, deployment or permission changes. See [progress](production-progress.md) for the master plan location, checkpoint and next batch, and [audit](production-readiness-audit.md) for findings and evidence.
 
 Stop here. On “continue next phase” reconcile Git first, then resume Phase 2 and only proceed to Phase 3 if its prerequisite is complete. Keep automated delivery mocked and preserve existing volumes. No live changes approved.
+
+## 2026-12-20 • batch 2, Phase 2
+
+Owner selected OTP-only staging and production. Password API only for explicit local development and isolated tests. See security-hardening.md for rollout gates and recovery. Migration 54 tested only on disposable databases. Do not deploy or reuse existing local images for production. Security checks passed within local scope. Continue to Phase 3 in this batch, then stop.

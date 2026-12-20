@@ -500,6 +500,13 @@ type AppMoneyAccount struct {
 	Holder         string
 }
 
+type AppOtpResponseCooldown struct {
+	KeyHash           []byte
+	ID                pgtype.UUID
+	ExpiresAt         pgtype.Timestamptz
+	ResendAvailableAt pgtype.Timestamptz
+}
+
 type AppPayment struct {
 	ID                 pgtype.UUID
 	PaymentNumber      string
