@@ -118,6 +118,7 @@ type Querier interface {
 	LockPurchasePackaging(ctx context.Context, arg LockPurchasePackagingParams) (LockPurchasePackagingRow, error)
 	LockPurchaseRequest(ctx context.Context, requestKey string) error
 	LockPurchaseSupplier(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
+	LockRecentOTP(ctx context.Context, arg LockRecentOTPParams) (LockRecentOTPRow, error)
 	LockShipment(ctx context.Context, id pgtype.UUID) (LockShipmentRow, error)
 	LockShipmentPurchaseItem(ctx context.Context, id pgtype.UUID) (LockShipmentPurchaseItemRow, error)
 	LockShipmentWarehouse(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)

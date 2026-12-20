@@ -4,9 +4,13 @@ The only roles are `SUPER_ADMIN` (full access) and `STAFF_ADMIN` (explicit datab
 
 ## First account
 
-Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL=onboarding@resend.dev` for domain-free testing, and a random `OTP_HMAC_SECRET` in `.env`. Run `make db-up`, then `make create-admin -- --email you@example.com`. The command prompts privately for a legacy password record, while sign-in uses the email OTP. The default username is `admin`. To customize it, run from `backend`: `go run ./cmd/create-admin --username owner --name 'Owner' --email you@example.com` after migrating.
+Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL=onboarding@resend.dev` for domain-free testing, and a random `OTP_HMAC_SECRET` in `.env`. Run `make db-up`, then `make create-admin ADMIN_EMAIL=you@example.com`. The command prompts privately for a legacy password record, while sign-in uses the email OTP. The default username is `admin`. To customize it, run from `backend`: `go run ./cmd/create-admin --username owner --name 'Owner' --email you@example.com` after migrating.
 
-For the running container stack use `docker-compose exec backend ./create-admin --username owner --name 'Owner'`. Bootstrap refuses if any Super Admin already exists. No application account or default password is seeded. Test accounts only exist in disposable test databases.
+For the running container stack use `docker-compose exec backend ./create-admin --username owner --name 'Owner' --email you@example.com`. Bootstrap refuses if any Super Admin already exists. No application account or default password is seeded. Test accounts only exist in disposable test databases.
+
+With the test sender, use the email address on the Resend account. For other recipients, configure a verified sending domain. Run `make up` after changing backend environment variables. Open the newest message in Gmail if it groups several codes together. Refreshing the same tab restores the pending email, challenge ID and timer deadlines from session storage. The code itself is cleared. Choosing **Use another email** or signing in clears the saved challenge.
+
+The legacy `POST /api/v1/auth/login` endpoint still accepts passwords for compatibility. The login page uses email codes.
 
 ## Session security
 

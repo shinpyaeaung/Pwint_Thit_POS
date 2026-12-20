@@ -197,6 +197,30 @@ func (q *Queries) LockOTPUser(ctx context.Context, id pgtype.UUID) (LockOTPUserR
 	return i, err
 }
 
+const lockRecentOTP = `-- name: LockRecentOTP :one
+SELECT id, expires_at, resend_available_at FROM app.email_otp_challenges
+WHERE user_id=$1 AND email=$2 AND verified_at IS NULL
+AND resend_available_at > clock_timestamp() FOR UPDATE
+`
+
+type LockRecentOTPParams struct {
+	UserID pgtype.UUID
+	Email  string
+}
+
+type LockRecentOTPRow struct {
+	ID                pgtype.UUID
+	ExpiresAt         pgtype.Timestamptz
+	ResendAvailableAt pgtype.Timestamptz
+}
+
+func (q *Queries) LockRecentOTP(ctx context.Context, arg LockRecentOTPParams) (LockRecentOTPRow, error) {
+	row := q.db.QueryRow(ctx, lockRecentOTP, arg.UserID, arg.Email)
+	var i LockRecentOTPRow
+	err := row.Scan(&i.ID, &i.ExpiresAt, &i.ResendAvailableAt)
+	return i, err
+}
+
 const markOTPVerified = `-- name: MarkOTPVerified :exec
 UPDATE app.email_otp_challenges SET verified_at=clock_timestamp() WHERE id=$1 AND verified_at IS NULL
 `

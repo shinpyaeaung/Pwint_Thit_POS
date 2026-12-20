@@ -88,7 +88,21 @@ func runBrowserIntegration(t *testing.T, accountSuite bool) {
 	listener.Close()
 	origin := fmt.Sprintf("http://127.0.0.1:%d", port)
 	q := database.New(pool)
-	router := httpapi.New(q, slog.New(slog.NewJSONHandler(io.Discard, nil)), authz.New(q), authn.New(pool, authn.Options{AllowedOrigins: []string{origin}}))
+	if _, err = conn.Exec(ctx, "UPDATE app.users SET email='browser-owner@example.com' WHERE username='browser-owner'"); err != nil {
+		t.Fatal(err)
+	}
+	sender := &otpSender{}
+	// Only the disposable browser-test server uses this in-memory mailbox.
+	mailbox := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Test-Mailbox") != secret {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = io.WriteString(w, sender.code())
+	}))
+	defer mailbox.Close()
+	router := httpapi.New(q, slog.New(slog.NewJSONHandler(io.Discard, nil)), authz.New(q), authn.New(pool, authn.Options{EmailSender: sender, OTPHMACSecret: []byte(secret), AllowedOrigins: []string{origin}}))
 	products.New(pool).Register(router, authz.New(q))
 	suppliers.New(pool).Register(router, authz.New(q))
 	purchasing.New(pool).Register(router, authz.New(q))
@@ -136,7 +150,7 @@ func runBrowserIntegration(t *testing.T, accountSuite bool) {
 		args = append(args, "--grep-invert", "manual stock and accounts", "--output", "test-results/existing")
 	}
 	tests := exec.CommandContext(ctx, "pnpm", args...)
-	tests.Env = append(os.Environ(), "E2E_BASE_URL="+origin, "E2E_USERNAME=browser-owner", "E2E_STAFF_USERNAME=browser-staff", "E2E_PASSWORD="+secret)
+	tests.Env = append(os.Environ(), "E2E_MAILBOX="+mailbox.URL, "E2E_BASE_URL="+origin, "E2E_USERNAME=browser-owner", "E2E_STAFF_USERNAME=browser-staff", "E2E_PASSWORD="+secret)
 	tests.Stdout = os.Stdout
 	tests.Stderr = os.Stderr
 	if err = tests.Run(); err != nil {

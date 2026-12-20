@@ -270,6 +270,16 @@ func (s *Service) RequestOTP(c *gin.Context) {
 	}
 	defer tx.Rollback(context.Background())
 	q := s.q.WithTx(tx)
+	// A page reload or second tab must not invalidate the code just sent.
+	recent, lookupErr := q.LockRecentOTP(ctx, database.LockRecentOTPParams{UserID: user.ID, Email: in.Email})
+	if lookupErr == nil {
+		c.JSON(http.StatusAccepted, gin.H{"message": "Use the most recent code.", "challenge_id": recent.ID, "expires_at": recent.ExpiresAt.Time.UTC().Format(time.RFC3339), "resend_after_seconds": int(time.Until(recent.ResendAvailableAt.Time).Seconds()) + 1})
+		return
+	}
+	if !errors.Is(lookupErr, pgx.ErrNoRows) {
+		unavailable(c)
+		return
+	}
 	if err = q.InvalidateActiveOTPChallenges(ctx, user.ID); err != nil {
 		unavailable(c)
 		return
@@ -422,6 +432,11 @@ func (s *Service) ResendOTP(c *gin.Context) {
 		seconds := int(time.Until(challenge.ResendAvailableAt.Time).Seconds()) + 1
 		c.Header("Retry-After", strconv.Itoa(seconds))
 		fail(c, 429, "resend_cooldown", "Please wait before requesting another code.")
+		return
+	}
+	user, err := q.LockOTPUser(ctx, challenge.UserID)
+	if err != nil || !user.IsActive || !user.Email.Valid || !strings.EqualFold(user.Email.String, in.Email) {
+		fail(c, 400, "invalid_challenge", "Request a new verification code.")
 		return
 	}
 	code, err := otpCode()

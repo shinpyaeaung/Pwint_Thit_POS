@@ -51,4 +51,4 @@ down:
 	$(COMPOSE) down
 
 create-admin: migrate
-	cd backend && go run ./cmd/create-admin
+	cd backend && go run ./cmd/create-admin --email "$$ADMIN_EMAIL"

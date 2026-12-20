@@ -4,10 +4,14 @@ export const owner = process.env.E2E_USERNAME!
 export const staff = process.env.E2E_STAFF_USERNAME!
 export async function signIn(page: Page, username = owner, password = testPassword) {
   if (!username || !password) throw new Error('Use make test-e2e to run with disposable test accounts.')
-  await page.goto('/login')
-  await page.getByLabel('Username', { exact: true }).fill(username)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  // Business workflows use the existing session API. The authentication suite
+  // exercises the email UI against the disposable Go mailbox.
+  const response = await page.request.post('/api/v1/auth/login', {
+    headers: { Origin: process.env.E2E_BASE_URL!, 'X-Pwint-Thit-Request': '1' },
+    data: { username, password },
+  })
+  expect(response.ok()).toBeTruthy()
+  await page.goto('/')
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   // The shell renders before its lazy destination. Wait for the destination and
   // initial dashboard query before tests navigate away (WebKit reports canceled loads).

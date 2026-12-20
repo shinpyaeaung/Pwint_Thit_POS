@@ -40,3 +40,8 @@ UPDATE app.users SET email=$2 WHERE id=$1;
 
 -- name: ListUsersWithEmail :many
 SELECT id,username,display_name,role_code,is_active,email FROM app.users ORDER BY lower(username);
+
+-- name: LockRecentOTP :one
+SELECT id, expires_at, resend_available_at FROM app.email_otp_challenges
+WHERE user_id=$1 AND email=$2 AND verified_at IS NULL
+AND resend_available_at > clock_timestamp() FOR UPDATE;

@@ -74,7 +74,16 @@ func TestEmailOTPLogin(t *testing.T) {
 	if err := json.Unmarshal(body, &sent); err != nil || sent.ChallengeID == "" {
 		t.Fatalf("missing challenge: %s", body)
 	}
-	request("POST", "/api/v1/auth/verify-otp", `{"email":"otp-owner@example.com","challenge_id":"`+sent.ChallengeID+`","otp":"000000"}`, nil, http.StatusUnauthorized)
+	repeat := request("POST", "/api/v1/auth/request-otp", `{"email":"otp-owner@example.com"}`, nil, http.StatusAccepted)
+	if !strings.Contains(repeat.Body.String(), sent.ChallengeID) || len(sender.codes) != 1 {
+		t.Fatal("repeat request replaced the active code during cooldown")
+	}
+	request("POST", "/api/v1/auth/resend-otp", `{"email":"otp-owner@example.com","challenge_id":"`+sent.ChallengeID+`"}`, nil, http.StatusTooManyRequests)
+	wrong := "000000"
+	if sender.code() == wrong {
+		wrong = "111111"
+	}
+	request("POST", "/api/v1/auth/verify-otp", `{"email":"otp-owner@example.com","challenge_id":"`+sent.ChallengeID+`","otp":"`+wrong+`"}`, nil, http.StatusUnauthorized)
 	code := sender.code()
 	verified := request("POST", "/api/v1/auth/verify-otp", `{"email":"otp-owner@example.com","challenge_id":"`+sent.ChallengeID+`","otp":"`+code+`"}`, nil, http.StatusOK)
 	cookies := verified.Result().Cookies()
@@ -83,4 +92,32 @@ func TestEmailOTPLogin(t *testing.T) {
 	}
 	request("GET", "/api/v1/auth/me", "", cookies[0], http.StatusOK)
 	request("POST", "/api/v1/auth/verify-otp", `{"email":"otp-owner@example.com","challenge_id":"`+sent.ChallengeID+`","otp":"`+code+`"}`, nil, http.StatusUnauthorized)
+
+	// Advance the challenge deadlines in the disposable database without sleeping.
+	body = request("POST", "/api/v1/auth/request-otp", `{"email":"otp-owner@example.com"}`, nil, http.StatusAccepted).Body.Bytes()
+	sent.ChallengeID = ""
+	if err := json.Unmarshal(body, &sent); err != nil || sent.ChallengeID == "" {
+		t.Fatal("missing new challenge")
+	}
+	if _, err := conn.Exec(ctx, `UPDATE app.email_otp_challenges SET created_at=now()-interval '6 minutes', expires_at=now()-interval '1 minute', resend_available_at=now()-interval '5 minutes' WHERE id=$1`, sent.ChallengeID); err != nil {
+		t.Fatal(err)
+	}
+	payload := `{"email":"otp-owner@example.com","challenge_id":"` + sent.ChallengeID + `"`
+	reject := func(value string) {
+		request("POST", "/api/v1/auth/verify-otp", payload+`,"otp":"`+value+`"}`, nil, http.StatusUnauthorized)
+	}
+	reject(sender.code())
+	request("POST", "/api/v1/auth/resend-otp", payload+"}", nil, http.StatusAccepted)
+	if len(sender.codes) != 3 {
+		t.Fatal("expected one fresh code on resend")
+	}
+	wrong = "000000"
+	if sender.code() == wrong {
+		wrong = "111111"
+	}
+	for attempt := 0; attempt < 5; attempt++ {
+		reject(wrong)
+	}
+	reject(sender.code())
+
 }

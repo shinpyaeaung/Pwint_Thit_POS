@@ -1,12 +1,24 @@
 import { test, expect } from '@playwright/test'
-import { signIn, owner, staff, testPassword } from './session'
+import { signIn, staff, testPassword } from './session'
+
+test.use({ trace: 'off' })
 
 test('redirects signed-out visitors and restores a secure session after reload', async ({ page }) => {
   await page.goto('/users')
   await expect(page).toHaveURL(/\/login\?next=/)
-  await page.getByLabel('Username', { exact: true }).fill(owner)
-  await page.getByLabel('Password', { exact: true }).fill(testPassword)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByLabel('Email address').fill('browser-owner@example.com')
+  await page.getByRole('button', { name: 'Send sign-in code' }).click()
+  const field = page.getByLabel('6-digit verification code')
+  await expect(field).toBeVisible()
+  await field.fill('123')
+  await page.reload()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue('')
+  await expect(page.getByRole('button', { name: /Resend in/ })).toBeDisabled()
+  const mail = await page.request.get(process.env.E2E_MAILBOX!, { headers: { 'X-Test-Mailbox': testPassword } })
+  expect(mail.ok()).toBeTruthy()
+  await field.fill(await mail.text())
+  await page.getByRole('button', { name: 'Verify and sign in' }).click()
   await expect(page).toHaveURL(/\/users$/)
   await expect(page.getByRole('heading', { name: 'Users & access' })).toBeVisible()
   await page.screenshot({ path: '/tmp/pwint-auth-users.png', fullPage: true })
@@ -23,10 +35,11 @@ test('redirects signed-out visitors and restores a secure session after reload',
 
 test('rejects incorrect credentials', async ({ page }) => {
   await page.goto('/login')
-  await page.getByLabel('Username', { exact: true }).fill(owner)
-  await page.getByLabel('Password', { exact: true }).fill('wrong password')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveText('Invalid username or password.')
+  const response = await page.request.post('/api/v1/auth/login', {
+    headers: { Origin: process.env.E2E_BASE_URL!, 'X-Pwint-Thit-Request': '1' },
+    data: { username: 'browser-owner', password: 'wrong password' },
+  })
+  expect(response.status()).toBe(401)
   expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401)
 })
 
@@ -46,6 +59,7 @@ test('owner creates staff and grants then revokes access', async ({ page, browse
   const name = `staff-${Date.now()}`
   await page.getByLabel('Display name', { exact: true }).fill('New Operator')
   await page.getByLabel('Username', { exact: true }).fill(name)
+  await page.getByLabel('Email address').fill(name + '@example.com')
   await page.getByLabel('Initial password', { exact: true }).fill(testPassword)
   await page.getByRole('button', { name: 'Create Staff Admin' }).click()
   await expect(page.getByText('Staff account created.')).toBeVisible()
@@ -78,7 +92,7 @@ test('owner creates staff and grants then revokes access', async ({ page, browse
 test('login fits a mobile screen', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/login')
-  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send sign-in code', exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: '/tmp/pwint-auth-login.png', fullPage: true })
 })
