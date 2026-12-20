@@ -1,0 +1,61 @@
+# Pwint Thit POS v1.2.0 • production audit
+
+## Phase 0 • 20 December 2026
+
+**Hold release.** Local workflow tests can establish a regression baseline. They cannot establish operational recovery, load capacity or owner acceptance. No production or business-data changes in this audit.
+
+Clean main at `60f5d35b97beb6a759bf65af8fbb99abe4c2efb2`. README and frontend/package.json agree. Reviewed AGENTS.md, the distribution specification (including the v1.2 overrides), docs/releases/v1.1.md and v1.2.md, NEXT_SESSION_HANDOFF.md, verification.md, authentication.md and code-review-2026-10-27.md against the tree. The November handoff stops at migration 52. This revision also includes migration 53 and email login. Earlier review results do not certify these changes.
+
+### Implementation and boundaries
+
+| Area | Evidence in repository | Coverage and limits |
+|---|---|---|
+| Client | frontend/src/main.tsx, App.tsx, pages, components/ui, stores/ui.ts, pages/pos/cart.ts | React, Vite, strict TS, Tailwind, Radix-based controls, Query, Motion and Zustand. Light UI. services/api.ts uses same-origin JSON, signals and a mutation header. Unit tests treat truncated success as uncertain and prevent automatic mutation retry. |
+| API | backend/cmd/api, internal/httpapi/router.go, authz/authz.go and domain Register methods | Gin, pgx pool, sqlc. Versioned /api/v1, typed status and JSON errors, live and DB health, backend grants for SUPER_ADMIN and STAFF_ADMIN. Query and form validation vary by domain. Full route/permission matrix remains for Phase 2. |
+| Accounts and sessions | internal/authn, database/queries/email_otp.sql, frontend/tests/authentication.spec.ts | Email login, session restoration, sign-out and grants. Legacy password API still active and used by business test fixtures. Mock mailbox only. Staff email enrollment, provider failures and production delivery require validation. |
+| Catalog through receipt | products, suppliers, purchasing, shipments, receiving, costing and corresponding pages | Products/photos, packaging, suppliers, automatic IDs, dated purchase reversals, staged shipping, allocation, arrival counts, warehouse pricing and receipt implemented. Cost Journey estimates do not post sales. See TestPurchasingIntegration, TestShipmentIntegration, TestReceivingIntegration and purchase-workflow.spec.ts. |
+| Inventory and sales | migrations 14–19, 37–39, 46–52 and internal/pos | Stock movements, batch/expiry, separate FIFO layers per warehouse position, transfers, manual corrections, retail/wholesale, approvals, invoices, damage, missing, returns and exchanges. TestTransferCostLayersIntegration and TestPOSIntegration exercise allocations and rollback. Reconciliation after upgrade and simultaneous retries still need dedicated evidence. |
+| Finance and reporting | migrations 20–22, 25, 30, 36, 40–44, internal/finance and reports | Credit, customer/supplier payments, funding and accounts, expenses, dashboard, profit and historical reports. Preserve MMK, decimal arithmetic, historical rates, actual landed cost and immutable reversals. Do not generalize the specific account deletion workflow. TestManualStockAccountsIntegration, TestFinanceIntegration and TestReportsIntegration provide fixture coverage only. |
+| Partial and demo | migrations 3, 4 and 6, pages/insights/Assistant.tsx | Stock-take and general attachment tables/permissions have no matching complete handler flow identified. Product photos are separate. Assistant returns samples. No live AI or offline checkout assumed. Confirm scope in UAT, do not add modules. |
+| Persistence | database/migrations/000001…000053, backend/internal/migrate, scripts/verify-{integrity,cost-layers}.sql | Consecutive checksummed SQL under an advisory lock and transaction. New databases and rollback fixtures tested. No restored production-equivalent migration or independent full reconciliation performed. |
+| Runtime | docker-compose.yml, docker/*.Dockerfile, docker/nginx.conf | Multi-stage builds, non-root app services, loopback web and PostgreSQL publications, persistent volume, health checks, migration prerequisite, reverse proxy, 3 MB edge limit and frame restrictions. Local HTTP, shared DB credentials, no evidence of verified external TLS, restore, paging or rollout. |
+
+### Reproduction
+
+Darwin arm64, Node 24.16.0, pinned pnpm 12.3.4, Go launcher 1.27.1 selecting module Go 1.27.3, Gin 1.12.0, pgx 5.11.0, sqlc target 1.31.1. Tracked backend/go.sum and frontend/pnpm-lock.yaml. Installed dependencies used. Local PostgreSQL (Compose image postgres:17-alpine). From repo root with local TEST_DATABASE_URL or local DATABASE_URL, run the targets below in order. scripts/integration.mjs and backend/internal/testutil create random disposable databases and remove only those databases. Browser tests start isolated Go and Vite servers with synthetic fixtures. Production target uses Vite preview of compiled assets, not a TLS or Nginx deployment. No live provider, load, disaster or cloud tests authorized here.
+
+### Prioritized register
+
+All rows open at baseline. P1 blocks launch until accepted evidence is recorded. P2 requires follow-up. No P0 confirmed in this limited review. Later phase numbers indicate dependencies and verification owners.
+
+| ID | Priority | Finding and evidence | Remediation and acceptance |
+|---|---|---|---|
+| Q1 | P1 | httpapi/router.go records concrete URLs. receiving/transfers.go, reports/handlers.go and cmd/migrate pass raw failure text to logs. DB messages may carry record details. | Phase 1 log route templates, safe error classes and request IDs. Prove sentinel data absent in logs. Review edge logging separately in 7–8. |
+| Q2 | P1 | internal/config/config.go accepts malformed provider endpoints and whitespace secrets. A configured sender can run without an HMAC key outside production. | Phase 1 reject unusable settings before serving, test valid local mocks, invalid production combinations and placeholder keys. |
+| Q3 | P2 | authn/service.go checks a media type prefix. Login.tsx render reads the clock and oxlint flags purity. | Phase 1 require JSON media type, exercise boundary cases, stabilize countdown state and rerun refresh test and lint. |
+| S1 | P1 | authn/service.go, httpapi/router.go, docker/nginx.conf. Shared proxy throttle, distinct unknown-account responses, legacy password path. | Phase 2 verify safe rate isolation, uniform responses, recovery and role boundaries. Owner decides compatibility and staff enrollment before changing access. |
+| S2 | P1 | Public main, .env.example and deployment secrets. Limited pattern check of 70 locally reachable commits and filenames found example defaults. No proof of credential safety. | Phase 2 review history, artifacts and dependencies privately. Require dedicated credentials, sender authorization and separate approval for rotation or repository changes. |
+| D1 | P1 | scripts/verify-integrity.sql and verify-cost-layers.sql, financial and movement migrations. No candidate upgrade, retry or incident rehearsal in this baseline. | Phases 3–4 verify isolated migrations, reconciliation, concurrent and repeated posting, disconnect and rollback with no duplicate effects. |
+| O1 | P1 | No measured operating envelope or verified offsite recovery in repo. | Phases 5–6 agree load, RPO/RTO and storage budget. Measure latency and resource use, restore encrypted backup and reconcile images and ledgers. |
+| O2 | P1 | Compose shares initialization role with runtime. Local proxy and health checks alone cannot verify live security or alert delivery. | Phases 7–8 validate least privilege, private networking, domain, HTTPS, approved hosting, rollback, alerts and retention in a safe environment. |
+| R1 | P1 | No tracked GitHub pipeline or signed candidate UAT record found. | Phases 9–12 rerun candidate checks, enforce release gates, obtain owner UAT and separate go-live approval. |
+| M1 | P2 | Partial and demo surfaces listed above. | Phase 11 verify operator expectations, printing and supported devices. Escalate any required missing workflow for scope approval. |
+
+### Additional scope observations
+
+* Q4 (P2, open). CreateStaff in internal/authn/service.go translates every unique violation into a username conflict. Migration 53 adds a separate email index. Phase 1 should verify that duplicate email and duplicate username give the correct operator feedback.
+* S1 also covers optional staff contact fields and unused UpdateUserEmail and PruneOTPChallenges queries in database/queries/email_otp.sql. Verify onboarding and retention requirements before enabling data-changing operations.
+* The Phase 0 scan checked names and added text across local refs for common credential markers and sensitive file extensions. It excludes unknown formats, GitHub metadata, unreachable objects and external copies. No secrets or evidence dumps belong in the report.
+
+### Baseline command record
+
+2026-12-20, local Myanmar time. Tests use the revision above.
+
+| Start | Command | Result | Observations |
+|---|---|---|---|
+| 15:13:49 | make check | PASS | Go race suite (cache permitted), vet, 13 frontend tests, strict TypeScript and Vite build. One non-fatal React purity lint warning Q3. |
+| 15:13:53 | make test-integration | PASS | PostgreSQL suite, 25 top-level PASS entries including browser wrapper. Both browser subtests skipped by design here and run separately below. |
+| 15:14:01 | make test-e2e | PASS | 36 workflow and 4 account cases across Chromium and selected WebKit suites. |
+| 15:16:30 | make test-e2e-production | PASS | 36 workflow and 4 account cases. Finished 15:18:46. |
+
+Phase 0 gate met. No baseline barrier to Phase 1. Q1–Q4 are the code-quality work list. S1–R1 remain launch gates.

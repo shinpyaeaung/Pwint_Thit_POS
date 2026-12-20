@@ -313,3 +313,7 @@ Verification passed `make check` and PostgreSQL integration, including exact cos
 Wait for the user's next scope before adding further modules.
 
 Deployment: `make up` rebuilt the app and completed the migration service successfully. Frontend, backend and PostgreSQL are healthy at http://localhost:8088, and API health reports the database connected. Existing users, records and database volume were preserved.
+
+## 2026-12-20 • production batch 1, Phase 0
+
+Read [production progress](production-progress.md) and [audit](production-readiness-audit.md) before continuing. Baseline 60f5d35 passed all four Make targets using disposable databases, with one login purity warning. No application changes. Migration 53 adds email OTP. The next authorized work in this batch is Phase 1 only. Preserve all business data and the approved v1.2 workflows.
