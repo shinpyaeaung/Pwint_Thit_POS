@@ -11,6 +11,68 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const checkoutRequestClosed = `-- name: CheckoutRequestClosed :one
+SELECT EXISTS(SELECT 1 FROM app.closed_checkout_requests WHERE actor_id=$1 AND request_id=$2)
+`
+
+type CheckoutRequestClosedParams struct {
+	ActorID   pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) CheckoutRequestClosed(ctx context.Context, arg CheckoutRequestClosedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, checkoutRequestClosed, arg.ActorID, arg.RequestID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const checkoutResult = `-- name: CheckoutResult :one
+SELECT id FROM app.sales WHERE created_by=$1 AND request_id=$2::uuid
+`
+
+type CheckoutResultParams struct {
+	CreatedBy pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) CheckoutResult(ctx context.Context, arg CheckoutResultParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, checkoutResult, arg.CreatedBy, arg.RequestID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const closeCheckoutRequest = `-- name: CloseCheckoutRequest :exec
+WITH closed AS (
+ INSERT INTO app.closed_checkout_requests(actor_id,request_id) VALUES($1,$2)
+ ON CONFLICT DO NOTHING RETURNING actor_id,request_id
+)
+INSERT INTO app.audit_logs(actor_id,action,entity_type,entity_id,reason)
+SELECT actor_id,'sales.checkout_closed','checkout_requests',request_id,'Unposted checkout closed during recovery' FROM closed
+`
+
+type CloseCheckoutRequestParams struct {
+	ActorID   pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) CloseCheckoutRequest(ctx context.Context, arg CloseCheckoutRequestParams) error {
+	_, err := q.db.Exec(ctx, closeCheckoutRequest, arg.ActorID, arg.RequestID)
+	return err
+}
+
+const lockCheckoutRequest = `-- name: LockCheckoutRequest :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text,0))
+`
+
+// Same transaction lock as pos_sale. Read the outcome in a subsequent
+// statement, so READ COMMITTED sees the previous holder's committed writes.
+func (q *Queries) LockCheckoutRequest(ctx context.Context, requestID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockCheckoutRequest, requestID)
+	return err
+}
+
 const pOSCheckout = `-- name: POSCheckout :one
 SELECT app.pos_public_document(app.pos_sale($1::jsonb,$2::uuid,$3::boolean,$4::boolean,$5::boolean),$6::boolean,$7::boolean)::jsonb
 `

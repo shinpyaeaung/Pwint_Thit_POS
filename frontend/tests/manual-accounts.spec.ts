@@ -60,14 +60,17 @@ test('manual stock and accounts: stock, sale, refund, bank balance and personal 
   expect(response.status(),await response.text()).toBe(201)
   const result=await response.json()
   if(!postedID){postedID=result.id;await route.fulfill({response,body:'{"id":'})}
-  else {expect(result.id).toBe(postedID);await route.fulfill({response})}
+  else {expect(result.id).toBe(postedID);await route.abort('connectionreset')}
  })
  const review=page.getByRole('dialog',{name:'Review checkout',exact:true})
  await review.getByRole('button',{name:'Complete sale',exact:true}).click()
  await expect(review.getByRole('alert')).toContainText('Retry this same checkout')
  await expect(review.getByRole('button',{name:'Back',exact:true})).toBeDisabled()
  await review.getByRole('button',{name:'Complete sale',exact:true}).click()
- await expect(page).toHaveURL(/\/sales\/[a-f0-9-]+$/)
+ await expect(review.getByRole('alert')).toContainText('Unable to reach the server')
+ await page.reload()
+ await page.getByRole('button',{name:'Check sale status'}).click()
+ await expect(page).toHaveURL('/sales/'+postedID)
  await page.unroute('**/api/v1/pos/checkout')
  const sale={id:postedID}
  expect((await get('/accounts')).accounts.find((a:{id:string})=>a.id===account.id).balance_mmk).toBe('1300.0000')

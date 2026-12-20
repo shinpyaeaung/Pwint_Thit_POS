@@ -331,3 +331,7 @@ Owner selected OTP-only staging and production. Password API only for explicit l
 ## 2026-12-20 • batch 2, Phase 3
 
 Phase 2 is 5e21878. Phase 3 adds test-only reconciliation and restore evidence plus enhanced diagnostic SQL. No deployment. The running local database remains on migration 53. Read [progress](production-progress.md), [security](security-hardening.md), [testing](production-testing-report.md) and [audit](production-readiness-audit.md) before continuing. Check Git, preserve the original master plan and use disposable databases. Existing credentials and access still require separate target verification and approval. The next authorized batch begins with Phase 4, then Phase 5 if unblocked. Stop pending continuation.
+
+## 2026-12-20 • batch 3, Phase 4
+
+Migration 55 and the recovery API were verified only in disposable databases. See [counter recovery](production-testing-report.md) for restart evidence and the procedure after lost responses. Preserve request closure history. No live changes. Phase 5 is the last authorized phase of this batch.

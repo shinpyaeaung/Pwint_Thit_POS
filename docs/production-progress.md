@@ -8,7 +8,7 @@ Read the owner’s `~/Downloads/PWINT_THIT_POS_PRODUCTION_MASTER_PLAN.md` (SHA-2
 | 1 | Code quality and architecture | COMPLETE |
 | 2 | Security hardening | COMPLETE |
 | 3 | Database and financial integrity | COMPLETE |
-| 4 | Reliability and failure recovery | NOT STARTED |
+| 4 | Reliability and failure recovery | COMPLETE |
 | 5 | Performance and load testing | NOT STARTED |
 | 6 | Backup and disaster recovery | NOT STARTED |
 | 7 | Production deployment | NOT STARTED |
@@ -37,3 +37,7 @@ Phase 2 started and finished 2026-12-20 on 1a84773 plus this checkpoint. [Securi
 Phase 2 checkpoint `5e21878`. Phase 3 started and finished 2026-12-20 on that revision plus the changes in the commit titled `test: verify Phase 3 financial integrity and synthetic restores`. See [testing record](production-testing-report.md) and [audit](production-readiness-audit.md). Changed both scripts/verify SQL files, backend/internal/testutil/integrity.go, migration restore helper and cost-layer tests, finance, POS, receiving, reports, purchasing and shipment tests, this file, audit, testing report and handoff. make check, integration, production browser (40/40), two synthetic restores and 15 uncached race integration runs passed after documented fixture and test-harness corrections. No unresolved synthetic discrepancies. Deployment, account access and operational gates remain open.
 
 **Batch 2 stopped after Phase 3.** Await continuation for Phase 4 reliability and recovery, followed by Phase 5 performance if Phase 4 clears. No deployment, real mail or live financial tests authorized.
+
+## Batch 3
+
+Phase 4 started and finished 2026-12-20 on e1eae52 plus the changes in the Phase 4 commit. Files include database migration 55, pos.sql, generated models, querier and POS queries, POS service and tests, POS.tsx, manual-accounts.spec.ts, scripts/isolated/{stack,recovery}.py, this file, audit, [testing record](production-testing-report.md) and handoff. PASS make check, integration, production browsers 40/40 and isolated recovery including two cashiers and 13 diagnostics. RCV1 resolved locally. Physical failure and target deployment remain unverified. Continue to Phase 5 in this batch.

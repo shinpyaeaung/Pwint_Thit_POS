@@ -107,3 +107,7 @@ See [testing record](production-testing-report.md) for the 5e21878-based fixture
 * **O2 remains P1.** The local initialization role has elevated privileges and Compose also uses that role for the API. Do not reuse it in staging or production. Separate the non-login owner, migration identity and non-owner runtime role with explicit schema, table, sequence and function grants. Deny runtime DDL and role/database creation. Verify actual grants and denied operations on the candidate in Phase 7. No existing role was altered.
 
 D1 database regression and synthetic upgrade evidence satisfied for this phase. Incident recovery, target-data reconciliation and disaster-recovery acceptance remain outstanding under Phases 4, 6, 7 and 9.
+
+## Phase 4 • interrupted checkout
+
+**RCV1 • P1 • resolved locally.** Dropping the final response then refreshing POS discarded the in-memory request ID. A cashier could rebuild a posted order. POS.tsx now retains the request UUID per cashier and tab before sending. The POS service, SQL queries and migration 55 serialize recovery with checkout and retire unposted references. See [regressions and recovery procedure](production-testing-report.md). Roll out schema first and drain older writers. Require supervisor reconciliation after tab loss. No changes to pricing, inventory valuation or existing sales. Deployment remains on hold.

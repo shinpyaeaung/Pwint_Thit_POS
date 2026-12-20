@@ -21,7 +21,10 @@ type Querier interface {
 	CancelTransfer(ctx context.Context, arg CancelTransferParams) error
 	CatalogMetadata(ctx context.Context) ([]byte, error)
 	CheckDatabase(ctx context.Context) (int32, error)
+	CheckoutRequestClosed(ctx context.Context, arg CheckoutRequestClosedParams) (bool, error)
+	CheckoutResult(ctx context.Context, arg CheckoutResultParams) (pgtype.UUID, error)
 	ClearUserPermissions(ctx context.Context, userID pgtype.UUID) error
+	CloseCheckoutRequest(ctx context.Context, arg CloseCheckoutRequestParams) error
 	ConsumeLoginAttempt(ctx context.Context, keyHash []byte) (int32, error)
 	CorrectManualStockCost(ctx context.Context, arg CorrectManualStockCostParams) (pgtype.UUID, error)
 	CorrectPurchase(ctx context.Context, arg CorrectPurchaseParams) (pgtype.UUID, error)
@@ -110,6 +113,9 @@ type Querier interface {
 	ListUsersWithEmail(ctx context.Context) ([]ListUsersWithEmailRow, error)
 	LockBrand(ctx context.Context, id pgtype.UUID) (LockBrandRow, error)
 	LockCategory(ctx context.Context, id pgtype.UUID) (LockCategoryRow, error)
+	// Same transaction lock as pos_sale. Read the outcome in a subsequent
+	// statement, so READ COMMITTED sees the previous holder's committed writes.
+	LockCheckoutRequest(ctx context.Context, requestID pgtype.UUID) error
 	LockCostPurchaseItems(ctx context.Context, shipmentID pgtype.UUID) ([]pgtype.UUID, error)
 	LockInactiveOTPReceipt(ctx context.Context, arg LockInactiveOTPReceiptParams) (pgtype.Timestamptz, error)
 	LockLoginUser(ctx context.Context, id pgtype.UUID) (LockLoginUserRow, error)

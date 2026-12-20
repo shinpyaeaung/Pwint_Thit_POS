@@ -239,6 +239,43 @@ func TestPOSIntegration(t *testing.T) {
 			}
 		})
 	}
+	t.Run("storage_full_before_commit", func(t *testing.T) {
+		before := snapshot()
+		if _, err := conn.Exec(ctx, `CREATE FUNCTION app.test_capacity() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture capacity limit' USING ERRCODE='53100'; END $$;
+  CREATE CONSTRAINT TRIGGER capacity_limit AFTER INSERT ON app.audit_logs DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.test_capacity()`); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if _, err := conn.Exec(ctx, "DROP TRIGGER capacity_limit ON app.audit_logs"); err != nil {
+				t.Fatal(err)
+			}
+		}()
+		call("POST", "/pos/checkout", body, owner, 503)
+		if snapshot() != before {
+			t.Fatal("storage failure left partial posting")
+		}
+	})
+	const recovery = "/pos/checkout/reconcile"
+	t.Run("reconcile_before_late_delivery", func(t *testing.T) {
+		closed := map[string]any{"request_id": "60000000-0000-0000-0000-000000000099"}
+		call("POST", recovery, closed, staff, 403)
+		if call("POST", recovery, closed, owner, 200)["status"] != "closed" {
+			t.Fatal("not closed")
+		}
+		before := snapshot()
+		call("POST", recovery, closed, owner, 200)
+		late := map[string]any{}
+		for k, v := range body {
+			late[k] = v
+		}
+		late["request_id"] = closed["request_id"]
+		if !strings.Contains(raw("POST", "/pos/checkout", late, owner).Body.String(), "closed during recovery") {
+			t.Fatal("late request not blocked")
+		}
+		if before != snapshot() {
+			t.Fatal("duplicate reconciliation or late delivery changed records")
+		}
+	})
 	// The exact failed request can now succeed; retries still create just one sale.
 	var wg sync.WaitGroup
 	results := make(chan int, 2)
@@ -254,6 +291,9 @@ func TestPOSIntegration(t *testing.T) {
 		}
 	}
 	sale := call("POST", "/pos/checkout", body, owner, 201)
+	if found := call("POST", recovery, map[string]any{"request_id": body["request_id"]}, owner, 200); found["id"] != sale["id"] || found["status"] != "posted" {
+		t.Fatal("committed invoice was not recovered")
+	}
 	var once bool
 	if err = conn.QueryRow(ctx, `SELECT
  (SELECT count(*) FROM app.sales WHERE request_id=$1)=1 AND

@@ -30,3 +30,24 @@ Run from the repository root with a local test role allowed to create disposable
 ### Phase 3 final local regression
 
 20 December 2026 Myanmar time. `make check` at 15:39:42 PASS (Go race and vet, lint, 13 frontend tests, TypeScript and production build). `make test-integration` at 15:39:55 PASS including 30 top-level entries, with two nested browser runs intentionally skipped by the runner. `make test-e2e-production` at 15:40:04–15:42:24 PASS, 36 general and 4 account cases in Chromium and selected WebKit. Development browser mode was not repeated in this test-only phase. No live OTP, public release or business data repairs.
+
+## Batch 3 • Phase 4 • 20 December 2026
+
+Local tests on e1eae52 plus Phase 4 changes. Migration 55 creates a register of closed requests. Apply before starting the new API. Drain old writers before enabling recovery. An older writer would ignore a closure. Never remove closure history to retry a sale.
+
+| Command or case | Actual result |
+|---|---|
+| make check | PASS, including Go race checks, 13 frontend tests and production build. |
+| make test-integration | PASS. Browser subtests intentionally separate. Duplicate concurrent submits and stock contention protected. A deferred trigger raised PostgreSQL disk-full 53100 before commit. The complete transaction snapshot remained unchanged. No disk was filled. Recovery before late delivery gave 409 on the retired request. Unauthorized access rejected. Fake OTP provider failure and recovery passed. |
+| make test-e2e-production | PASS 36 + 4 Chromium/WebKit cases. Interrupted success body, retry and dropped response after posting, then refresh and explicit recovery opened the original invoice with one set of financial and stock effects. Production bundle selected for this regression run. |
+| python3 -B scripts/isolated/recovery.py | PASS on disposable PostgreSQL 17 and real API. Process kill before commit and database shutdown during checkout each left zero sales, movements, cash receipts and posting audits. Database loss returned 503 while liveness stayed 200 and readiness returned 503. The pool reconnected after restart. A 17 s simulated write stall timed out at 12.00 s and rolled back. |
+| Same drill | Recovery waited for the in-flight sale. API restart and database container restart retained the invoice and session. Replay returned the same invoice. Two distinct cashiers competed for seven units, one got 201 and one 409. Recovery was actor-specific. Final totals across both posted sales were eight units sold, zero left, 320,000 MMK received, two movements and two posting audits. All 13 integrity checks passed. |
+
+The Python lab needs Docker, Go and Python 3. It builds in temporary storage, starts its own database on loopback, seeds only fixtures and removes that container and volume on normal exit. These are process and container restarts, simulated client delivery faults and injected storage errors. Physical power loss, full volume failure, WAN performance and live email delivery remain unverified.
+
+### Counter recovery procedure
+
+1. If internet or the server is unavailable, suspend sales. There is no offline queue. Keep the tab open. Do not take payment again or retry in another tab.
+2. After reconnecting, retry the same pending checkout or reload POS in the same tab as the same cashier and choose **Check sale status**. Only the request UUID is retained in tab storage. The API locks that request and either opens its invoice or records an immutable, audited closure for an unposted request. Repeat the check if interrupted.
+3. Match the posted invoice with the goods and payment before releasing goods. Only rebuild a cart after confirmed closure and reconciliation of any money already received. If the tab, storage, session access or permissions are lost, pause and have an authorized supervisor compare invoices, payment records, actual cash or bank references, inventory and audit history. Escalate any ambiguity. Never edit posted records or blindly resubmit.
+4. During email failure, valid sessions can continue while the API is reachable and permissions remain valid. New sign-ins require delivery. Follow [account recovery](security-hardening.md). Never bypass OTP. If storage fails, stop writes, restore capacity under operator control, check readiness and reconcile before resuming.

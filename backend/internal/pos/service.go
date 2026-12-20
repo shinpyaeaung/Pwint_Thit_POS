@@ -3,8 +3,10 @@ package pos
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/authz"
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/database"
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/permissions"
@@ -37,6 +39,7 @@ func (s *Service) Register(r *gin.Engine, a *authz.Service) {
 	r.POST("/api/v1/pos/customers", a.Require(permissions.CustomersManage), s.CreateCustomer)
 	r.PUT("/api/v1/pos/prices", a.Require(permissions.ProductsUpdate), s.Prices)
 	r.POST("/api/v1/pos/quote", a.Require(permissions.SalesCreate), s.Checkout(true))
+	r.POST("/api/v1/pos/checkout/reconcile", a.Require(permissions.SalesCreate), a.Require(permissions.PaymentsManage), s.ReconcileCheckout)
 	r.POST("/api/v1/pos/checkout", a.Require(permissions.SalesCreate), a.Require(permissions.PaymentsManage), s.Checkout(false))
 	r.GET("/api/v1/sales", a.Require(permissions.SalesView), s.Sales)
 	r.GET("/api/v1/sales/:id", a.RequireAny(permissions.SalesView, permissions.SalesCreate), s.Invoice)
@@ -254,7 +257,12 @@ func (s *Service) Checkout(preview bool) gin.HandlerFunc {
 		d, _ := json.Marshal(in)
 		actor, _ := authz.Principal(c)
 		params := database.POSCheckoutParams{Data: d, Actor: actor.ID, Discounts: discount, BelowCost: below, Preview: preview, Costs: costs, Profits: profit}
-		b, e := s.checkout(c.Request.Context(), params)
+		requestID, _ := uuid(in.Request)
+		b, e := s.checkout(c.Request.Context(), params, requestID)
+		if errors.Is(e, errCheckoutClosed) {
+			fail(c, 409, "This unposted checkout was closed during recovery. Review the cart again.")
+			return
+		}
 		if e != nil {
 			dbError(c, e)
 			return
@@ -303,7 +311,7 @@ func (s *Service) Sales(c *gin.Context) {
 // Posting has one explicit transaction boundary, including all function and trigger
 // writes. Never send success until COMMIT succeeds. A lost commit response is safe
 // to retry using the same request UUID and payload.
-func (s *Service) checkout(ctx context.Context, params database.POSCheckoutParams) ([]byte, error) {
+func (s *Service) checkout(ctx context.Context, params database.POSCheckoutParams, requestID pgtype.UUID) ([]byte, error) {
 	if params.Preview {
 		return s.q.POSCheckout(ctx, params)
 	}
@@ -311,12 +319,19 @@ func (s *Service) checkout(ctx context.Context, params database.POSCheckoutParam
 	if err != nil {
 		return nil, err
 	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = tx.Rollback(cleanup)
-	}()
-	result, err := s.q.WithTx(tx).POSCheckout(ctx, params)
+	defer releaseCheckout(tx)
+	q := s.q.WithTx(tx)
+	if err := q.LockCheckoutRequest(ctx, requestID); err != nil {
+		return nil, err
+	}
+	closed, err := q.CheckoutRequestClosed(ctx, database.CheckoutRequestClosedParams{ActorID: params.Actor, RequestID: requestID})
+	if err != nil {
+		return nil, err
+	}
+	if closed {
+		return nil, errCheckoutClosed
+	}
+	result, err := q.POSCheckout(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -324,4 +339,58 @@ func (s *Service) checkout(ctx context.Context, params database.POSCheckoutParam
 		return nil, err
 	}
 	return result, nil
+}
+
+var errCheckoutClosed = errors.New("checkout closed during recovery")
+
+func releaseCheckout(tx pgx.Tx) {
+	cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = tx.Rollback(cleanup)
+}
+
+// ReconcileCheckout returns the original cashier's committed sale or closes
+// their unposted UUID under the same lock. A late delivery can never post it.
+func (s *Service) ReconcileCheckout(c *gin.Context) {
+	var in struct {
+		Request string `json:"request_id"`
+	}
+	if !decode(c, &in) {
+		return
+	}
+	request, err := uuid(in.Request)
+	if err != nil || !request.Valid {
+		fail(c, 400, "Invalid checkout reference.")
+		return
+	}
+	actor, _ := authz.Principal(c)
+	ctx := c.Request.Context()
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		dbError(c, err)
+		return
+	}
+	defer releaseCheckout(tx)
+	q := s.q.WithTx(tx)
+	if err = q.LockCheckoutRequest(ctx, request); err != nil {
+		dbError(c, err)
+		return
+	}
+	sale, err := q.CheckoutResult(ctx, database.CheckoutResultParams{CreatedBy: actor.ID, RequestID: request})
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = q.CloseCheckoutRequest(ctx, database.CloseCheckoutRequestParams{ActorID: actor.ID, RequestID: request})
+	}
+	if err != nil {
+		dbError(c, err)
+		return
+	}
+	if err = tx.Commit(ctx); err != nil {
+		dbError(c, err)
+		return
+	}
+	if sale.Valid {
+		c.JSON(200, gin.H{"status": "posted", "id": sale})
+		return
+	}
+	c.JSON(200, gin.H{"status": "closed"})
 }

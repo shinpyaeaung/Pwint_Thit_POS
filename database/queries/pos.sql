@@ -26,3 +26,22 @@ SELECT jsonb_build_object('total',(SELECT count(*) FROM filtered),'sales',coales
 
 -- name: WarehousePricesSave :exec
 SELECT app.warehouse_prices_save(sqlc.arg(data)::jsonb,sqlc.arg(actor)::uuid);
+
+-- name: LockCheckoutRequest :exec
+-- Same transaction lock as pos_sale. Read the outcome in a subsequent
+-- statement, so READ COMMITTED sees the previous holder's committed writes.
+SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg(request_id)::uuid::text,0));
+
+-- name: CheckoutRequestClosed :one
+SELECT EXISTS(SELECT 1 FROM app.closed_checkout_requests WHERE actor_id=$1 AND request_id=$2);
+
+-- name: CheckoutResult :one
+SELECT id FROM app.sales WHERE created_by=$1 AND request_id=sqlc.arg(request_id)::uuid;
+
+-- name: CloseCheckoutRequest :exec
+WITH closed AS (
+ INSERT INTO app.closed_checkout_requests(actor_id,request_id) VALUES($1,$2)
+ ON CONFLICT DO NOTHING RETURNING actor_id,request_id
+)
+INSERT INTO app.audit_logs(actor_id,action,entity_type,entity_id,reason)
+SELECT actor_id,'sales.checkout_closed','checkout_requests',request_id,'Unposted checkout closed during recovery' FROM closed;

@@ -13,7 +13,36 @@ import { Field } from '../shipments/Fields'
 import { useCart,lineTotal,cartTotal,price,type Product,type Mode } from './cart'
 import { PriceEditor,CustomerEditor } from './Editors'
 type Quote={requires_below_cost_approval:boolean;can_approve_below_cost:boolean;quote_hash:string;total_mmk:string;paid_mmk:string;change_mmk:string;outstanding_mmk:string;cost_mmk?:string;profit_mmk?:string;lines:{product_name:string;quantity:string;unit_code:string;total_mmk:string;cost_mmk?:string;below_cost:boolean}[]}
-export default function POS({current}:{current:CurrentUser}){
+type Props = { current: CurrentUser }
+const saleID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+
+export default function POS({current}: Props) {
+ return <Counter key={current.id} current={current} />
+}
+
+function Counter({current}: Props) {
+ const storageKey = 'pwint-checkout:' + current.id
+ const [pending, setPending] = useState(() => {
+   try { return sessionStorage.getItem(storageKey) } catch { return null }
+ })
+ const reconcile = useMutation({
+   mutationFn: async () => {
+     const result = await requestJSON<{status:string;id?:string}>('/pos/checkout/reconcile', {
+       method: 'POST', signal: AbortSignal.timeout(20000), body: JSON.stringify({request_id:pending}),
+     })
+     if (result?.status === 'closed') return null
+     if (result?.status === 'posted' && result.id && saleID.test(result.id)) return result.id
+     throw new Error('Could not confirm the checkout. Check again before starting a sale.')
+   },
+   onSuccess: id => {
+     sessionStorage.removeItem(storageKey)
+     if (id) window.location.assign('/sales/' + id)
+     else {
+       setMessage('No sale was posted. The previous request is closed. Rebuild the cart before taking payment.')
+       setPending(null)
+     }
+   },
+ })
  const [fulfillment,setFulfillment]=useState<Fulfillment>({mode:'COLLECTION'})
  const client=useQueryClient(),cart=useCart(),searchRef=useRef<HTMLInputElement>(null),customerRef=useRef<HTMLInputElement>(null)
  const [warehouse,setWarehouse]=useState(''),[mode,setMode]=useState<Mode>('RETAIL'),[search,setSearch]=useState(''),[debounced,setDebounced]=useState(''),[message,setMessage]=useState(''),[editor,setEditor]=useState<Product|null>(null),[addCustomer,setAddCustomer]=useState(false)
@@ -22,7 +51,7 @@ export default function POS({current}:{current:CurrentUser}){
  const [sellOnCredit,setSellOnCredit]=useState(false)
  const [approved,setApproved]=useState(false)
  const [selectedCustomerLabel,setSelectedCustomerLabel]=useState('')
- const [review,setReview]=useState<{quote:Quote;payload:object}|null>(null)
+ const [review,setReview]=useState<{quote:Quote;payload:{request_id:string}}|null>(null)
  useEffect(()=>{useCart.getState().clear()},[current.id])
  useEffect(()=>{const timer=setTimeout(()=>setDebounced(search),120);return()=>clearTimeout(timer)},[search])
  const warehouses=useQuery({queryKey:['pos-warehouses'],queryFn:()=>requestJSON<{id:string;name:string}[]>('/pos/warehouses')})
@@ -37,9 +66,37 @@ export default function POS({current}:{current:CurrentUser}){
  async function scan(){const generation=scanGeneration.current;const code=search.trim();if(!activeWarehouse||!code)return;setSearch('');try{const found=await client.fetchQuery({queryKey:['pos-products',activeWarehouse,code],queryFn:()=>requestJSON<Product[]>(`/pos/products?warehouse_id=${activeWarehouse}&q=${encodeURIComponent(code)}`),staleTime:0});if(generation!==scanGeneration.current)return;const exact=found.filter(p=>p.barcode===code||p.sku===code||p.packaging.some(u=>u.barcode===code));if(exact.length===1)add(exact[0],code,false);else if(found.length===1)add(found[0],code,false);else{setSearch(previous=>previous||code);setMessage(found.length?'Choose a product from the results.':'No matching product.')}}catch(e){if(generation!==scanGeneration.current)return;setSearch(previous=>previous||code);setMessage((e as Error).message)}}
 
  const quote=useMutation({mutationFn:async()=>{const payload={account_id:account||undefined,sell_on_credit:sellOnCredit,fulfillment,request_id:requestID,warehouse_id:activeWarehouse,customer_id:customer,pricing_mode:mode,payment_method:method,payment_reference:reference,tender_mmk:tender||(sellOnCredit?'0':total),due_date:sellOnCredit?due:'',reason,quote_hash:'',items:effectiveLines.map(l=>{const u=l.product.packaging.find(u=>u.unit_code===l.unit)!;return{product_id:l.product.id,unit_code:l.unit,units_per_pack:u.units_per_pack,quantity:l.quantity,unit_price_mmk:price(u,mode),discount_mmk:l.discount}})};const result=await requestJSON<Quote>('/pos/quote',{method:'POST',body:JSON.stringify(payload)});return{quote:result,payload:{...payload,quote_hash:result.quote_hash}}},onSuccess:r=>{setApproved(false);setReview(r)}})
- const checkout=useMutation({mutationFn:()=>requestJSON<{id:string}>('/pos/checkout',{method:'POST',body:JSON.stringify({...review!.payload,approve_below_cost:approved})}),onSuccess:r=>{cart.clear();window.location.assign(`/sales/${r.id}`)}})
- const uncertain=checkout.error instanceof ApiError&&(checkout.error.status===0||checkout.error.status>=500)
- useEffect(()=>{const keys=(e:KeyboardEvent)=>{if(e.key==='F2'){e.preventDefault();searchRef.current?.focus()}if(e.key==='F4'){e.preventDefault();customerRef.current?.focus()}if(e.key==='F8'&&!review&&!editor&&!addCustomer&&valid&&!quote.isPending){e.preventDefault();quote.mutate()}};window.addEventListener('keydown',keys);return()=>window.removeEventListener('keydown',keys)},[review,editor,addCustomer,valid,quote])
+ const [uncertain, setUncertain] = useState(false)
+ const checkout=useMutation({
+   mutationFn: async () => {
+     try { sessionStorage.setItem(storageKey, review!.payload.request_id) }
+     catch { throw new Error('Browser storage is unavailable. No checkout was sent. Enable session storage before posting.') }
+     const result = await requestJSON<{id:string}>('/pos/checkout', {
+       method:'POST', signal: AbortSignal.timeout(20000),
+       body:JSON.stringify({...review!.payload,approve_below_cost:approved}),
+     })
+     if (!result?.id || !saleID.test(result.id)) throw new ApiError('Incomplete invoice response.',502)
+     return result
+   },
+   onError: error => {
+     if (error instanceof ApiError && (error.status===0 || error.status===408 || error.status>=500)) { setUncertain(true); return }
+     if (!uncertain) {
+       try { sessionStorage.removeItem(storageKey) } catch { /* Storage unavailable before sending. */ }
+     }
+   },
+   onSuccess: result => {
+     sessionStorage.removeItem(storageKey)
+     cart.clear()
+     window.location.assign('/sales/' + result.id)
+   },
+ })
+ useEffect(()=>{if(pending)return;const keys=(e:KeyboardEvent)=>{if(e.key==='F2'){e.preventDefault();searchRef.current?.focus()}if(e.key==='F4'){e.preventDefault();customerRef.current?.focus()}if(e.key==='F8'&&!review&&!editor&&!addCustomer&&valid&&!quote.isPending){e.preventDefault();quote.mutate()}};window.addEventListener('keydown',keys);return()=>window.removeEventListener('keydown',keys)},[pending,review,editor,addCustomer,valid,quote])
+ if(pending) return <div className="mx-auto max-w-lg space-y-4 rounded-lg border bg-surface p-6">
+   <h1 className="text-xl font-semibold">Check the previous checkout</h1>
+   <p>The last sale was interrupted. Do not take payment again. Checking opens the invoice if the sale posted. Otherwise it closes the old request so it cannot post later.</p>
+   {reconcile.error && <p role="alert" className="text-destructive">{reconcile.error.message}</p>}
+   <Button disabled={reconcile.isPending} onClick={()=>reconcile.mutate()}>{reconcile.isPending?'Checking…':'Check sale status'}</Button>
+ </div>
   return <>
     <PageHeader eyebrow="Sales / Counter" title="Point of sale" description="F2 search · Enter scan/add · F4 customer · F8 review checkout" actions={can(current, permissions.salesView) && <Button asChild variant="outline"><a href="/sales">Invoices</a></Button>} />
     
@@ -206,5 +263,5 @@ export default function POS({current}:{current:CurrentUser}){
       </section>
     </div>
  {editor&&<PriceEditor warehouse={activeWarehouse} product={editor} onClose={()=>setEditor(null)}/>} {addCustomer&&<CustomerEditor onClose={()=>setAddCustomer(false)} onSaved={(id,name)=>{setSelectedCustomerLabel(name);setCustomerSearch(name);setCustomer(id)}}/>}
- {review&&<Modal open onOpenChange={v=>{if(!v&&!uncertain){setReview(null);checkout.reset()}}} title="Review checkout" description="Stock and prices are checked again when you complete the sale." busy={checkout.isPending||uncertain} animated={false} footer={<><Button variant="outline" disabled={checkout.isPending||uncertain} onClick={()=>{setReview(null);checkout.reset()}}>Back</Button><Button disabled={checkout.isPending||(review.quote.requires_below_cost_approval&&(!review.quote.can_approve_below_cost||!approved||!reason.trim()))} onClick={()=>checkout.mutate()}>{checkout.isPending?'Posting sale…':'Complete sale'}</Button></>}><div className="space-y-3">{review.quote.lines.map((l,i)=><div key={i} className="border-b pb-2 text-sm"><p>{l.product_name} · {amount(l.quantity)} {l.unit_code}</p><p className="font-semibold">{amount(l.total_mmk)} MMK</p>{l.cost_mmk!==undefined&&<p className="text-xs text-muted-foreground">Actual batch cost: {amount(l.cost_mmk)} MMK</p>}{l.below_cost&&<p className="text-destructive">Below actual cost — this sale records a loss.</p>}</div>)}{[['Total',review.quote.total_mmk],['Payment applied',review.quote.paid_mmk],['Cash change',review.quote.change_mmk],['Customer debt',review.quote.outstanding_mmk]].map(([l,v])=><p key={l} className="flex justify-between text-sm"><span>{l}</span><strong>{amount(v)} MMK</strong></p>)}{review.quote.requires_below_cost_approval&&<div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm" role="alert">{review.quote.can_approve_below_cost?<><p className="mb-2">Approval and its reason will be recorded with this sale.</p><label className="flex items-start gap-2"><input type="checkbox" className="mt-1 accent-primary" checked={approved} disabled={checkout.isPending||uncertain} onChange={e=>setApproved(e.target.checked)}/>I approve selling the flagged items below actual batch cost.</label>{!reason.trim()&&<p className="mt-2 text-destructive">Go back and enter an approval reason.</p>}</>:<p>A Super Admin must complete this sale or grant you permission to sell below cost.</p>}</div>}{checkout.error&&<p role="alert" className="text-sm text-destructive">{checkout.error.message}{uncertain&&' Retry this same checkout to retrieve its result without charging twice.'}</p>}</div></Modal>}</>
+ {review&&<Modal open onOpenChange={v=>{if(!v&&!uncertain){setReview(null);checkout.reset()}}} title="Review checkout" description="Stock and prices are checked again when you complete the sale." busy={checkout.isPending||uncertain} animated={false} footer={<><Button variant="outline" disabled={checkout.isPending||uncertain} onClick={()=>{setReview(null);checkout.reset()}}>Back</Button><Button disabled={checkout.isPending||(review.quote.requires_below_cost_approval&&(!review.quote.can_approve_below_cost||!approved||!reason.trim()))} onClick={()=>checkout.mutate()}>{checkout.isPending?'Posting sale…':'Complete sale'}</Button></>}><div className="space-y-3">{review.quote.lines.map((l,i)=><div key={i} className="border-b pb-2 text-sm"><p>{l.product_name} · {amount(l.quantity)} {l.unit_code}</p><p className="font-semibold">{amount(l.total_mmk)} MMK</p>{l.cost_mmk!==undefined&&<p className="text-xs text-muted-foreground">Actual batch cost: {amount(l.cost_mmk)} MMK</p>}{l.below_cost&&<p className="text-destructive">Below actual cost — this sale records a loss.</p>}</div>)}{[['Total',review.quote.total_mmk],['Payment applied',review.quote.paid_mmk],['Cash change',review.quote.change_mmk],['Customer debt',review.quote.outstanding_mmk]].map(([l,v])=><p key={l} className="flex justify-between text-sm"><span>{l}</span><strong>{amount(v)} MMK</strong></p>)}{review.quote.requires_below_cost_approval&&<div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm" role="alert">{review.quote.can_approve_below_cost?<><p className="mb-2">Approval and its reason will be recorded with this sale.</p><label className="flex items-start gap-2"><input type="checkbox" className="mt-1 accent-primary" checked={approved} disabled={checkout.isPending||uncertain} onChange={e=>setApproved(e.target.checked)}/>I approve selling the flagged items below actual batch cost.</label>{!reason.trim()&&<p className="mt-2 text-destructive">Go back and enter an approval reason.</p>}</>:<p>A Super Admin must complete this sale or grant you permission to sell below cost.</p>}</div>}{checkout.error&&<p role="alert" className="text-sm text-destructive">{checkout.error.message}{uncertain&&' Retry this same checkout or reload to check its status. Do not take payment again.'}</p>}</div></Modal>}</>
 }

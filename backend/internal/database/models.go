@@ -174,6 +174,12 @@ type AppCategory struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type AppClosedCheckoutRequest struct {
+	ActorID   pgtype.UUID
+	RequestID pgtype.UUID
+	ClosedAt  pgtype.Timestamptz
+}
+
 type AppCreditor struct {
 	ID             pgtype.UUID
 	Name           string
