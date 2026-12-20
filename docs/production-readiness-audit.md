@@ -125,3 +125,7 @@ D1 database regression and synthetic upgrade evidence satisfied for this phase. 
 ## Phase 7 • deployment isolation
 
 **O2 • P1 • local configuration verified, launch checks open.** The production Compose file separates bootstrap, non-login ownership, migration and API roles. Denied operations, private ports, database restart, real checkout and role-aware restore passed in both the deployment work and [test record](production-testing-report.md). Unlike the development stack, the production file requires an external settings file for the documented procedure. Review grants against every workflow on the final candidate. Recheck base images, staging migration and rollback, firewall, trusted TLS and shared OTP limits. S1/S2 require operator access, integration inventory and credential review. O1 still requires offsite verification, sustained load and owner acceptance. No launch approval.
+
+## Phase 8 • O2 remains P1
+
+Local monitoring and outage exercises passed. See [operations](operations-runbook.md) and [testing](production-testing-report.md). Require Linux service activation, independent remote backup verification, off-host uptime and heartbeat checks, retention review and confirmed escalation to approved responders before launch.

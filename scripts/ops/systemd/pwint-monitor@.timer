@@ -1,0 +1,10 @@
+[Unit]
+Description=Sample Pwint POS %i each minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=2s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

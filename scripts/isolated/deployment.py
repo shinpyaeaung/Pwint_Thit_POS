@@ -5,8 +5,12 @@ import os
 import secrets
 import shutil
 import subprocess as sp
+import sys
+import time
 
 from stack import ROOT, Stack, order, port
+sys.path.insert(0, str(ROOT/'scripts/ops'))
+from monitor import sample
 
 COMPOSE = ['docker-compose'] if shutil.which('docker-compose') else ['docker', 'compose']
 
@@ -86,9 +90,22 @@ def run(stage):
         body = order()
         body['quote_hash'] = client.expect('/pos/quote', body)['quote_hash']
         invoice = client.expect('/pos/checkout', body, 201)
-        compose('restart','postgres')
         from stack import wait_until
+        api_id = compose('ps','-q','backend')
+        def check_monitor(expected):
+            for marker in ('local','offsite'):
+                (client.path/marker).write_text(str(int(time.time())))
+            result = sample(client.api_port, api_id, client.path, '/')
+            alerts = set(result['alerts']) - {'resource_probe_failed','cpu_high','ram_high','disk_high'}
+            if alerts != expected:
+                raise RuntimeError('unexpected application alerts '+str(alerts))
+        check_monitor(set())
+        compose('stop','postgres')
+        check_monitor({'not_ready'})
+        compose('start','postgres')
         wait_until(lambda:client.request('/health')[0]==200, 'readiness')
+        check_monitor(set())
+        print(stage,'PASS healthy, database outage and recovery monitor')
         if client.expect('/pos/checkout',body,201)['id'] != invoice['id']:
             raise RuntimeError('checkout mismatch')
         for name in ('verify-integrity.sql','verify-cost-layers.sql'):
@@ -104,7 +121,13 @@ def run(stage):
             settings = dict(env, DB_CONTAINER=compose('ps','-q','postgres'), DB_NAME='pwint_production',
                             DB_OWNER='pwint_migrate', BACKUP_DIR=str(client.path),
                             AGE_RECIPIENT=sp.check_output(['age-keygen','-y',key],text=True).strip())
-            folder = sp.check_output(archive+['backup'],env=settings,text=True).strip()
+            settings.update(BACKUP_STATE=str(client.path))
+            scheduled = ['bash',str(ROOT/'scripts/ops/scheduled-backup.sh')]
+            if sp.run(scheduled,env=dict(settings,AGE_RECIPIENT='invalid'),capture_output=True).returncode == 0:
+                raise RuntimeError('invalid recipient accepted')
+            check_monitor({'backup_failed'})
+            folder = sp.check_output(scheduled,env=settings,text=True).strip()
+            check_monitor(set())
             settings.update(RECOVERY_DB='restore_lab',AGE_IDENTITY=key)
             sp.run(archive+['restore',folder],env=settings,check=True,stdout=sp.DEVNULL)
             recovery = ['exec','-T','-u','postgres','postgres','psql','-XAtq','-v','ON_ERROR_STOP=1',

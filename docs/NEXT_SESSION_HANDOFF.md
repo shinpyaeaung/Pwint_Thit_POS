@@ -347,3 +347,7 @@ Encrypted restore rehearsal passed. See [backup guide](backup-and-disaster-recov
 ## 2026-12-20 • batch 4, Phase 7
 
 Phase 6 is 0f55178. The Phase 7 checkout was tested with freshly built images in random disposable Compose projects. See [progress](production-progress.md), [deployment guide](production-deployment-guide.md), [recovery](backup-and-disaster-recovery.md) and [evidence](production-testing-report.md). The lab needs age and age-keygen on PATH. No live deployment or change to the existing Compose project. Keep release on hold. Stop until continuation for Phases 8 and 9.
+
+## 2026-12-20 • batch 5, Phase 8
+
+Monitoring tests and failure drills passed. See [operations](operations-runbook.md). No host installation or external notification. Continue only with Phase 9 regression certification this batch.

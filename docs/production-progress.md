@@ -12,7 +12,7 @@ Read the owner’s `~/Downloads/PWINT_THIT_POS_PRODUCTION_MASTER_PLAN.md` (SHA-2
 | 5 | Performance and load testing | COMPLETE |
 | 6 | Backup and disaster recovery | COMPLETE |
 | 7 | Production deployment | COMPLETE |
-| 8 | Monitoring and observability | NOT STARTED |
+| 8 | Monitoring and observability | COMPLETE |
 | 9 | Comprehensive testing | NOT STARTED |
 | 10 | CI/CD and release management | NOT STARTED |
 | 11 | User acceptance testing | NOT STARTED |
@@ -53,3 +53,7 @@ Phase 6 started and finished 2026-12-20 on 1e38344 plus this checkpoint. Files i
 Phase 6 checkpoint `0f55178`. Phase 7 started and finished 2026-12-20 on that revision plus the commit titled `ops: isolate production Compose roles and verify Phase 7 containers`. Changed .dockerignore, compose.production.yaml, docker/{bootstrap.sql,grants.sql,nginx.conf,edge.conf.example,production.env.example}, scripts/isolated/{stack,deployment}.py, scripts/ops/{archive.sh,check-environment.py}, [deployment guide](production-deployment-guide.md), backup guide, [testing record](production-testing-report.md), audit, handoff and progress. PASS builds, staging and production labs, role recovery, Nginx templates, environment validation, make check, integration and production browsers 40/40. Target infrastructure, credentials, public delivery, monitoring, offsite recovery and UAT remain pending.
 
 **Batch 4 stopped after Phase 7.** Await authorization for Phase 8 monitoring and observability followed by Phase 9 comprehensive testing. Launch remains on hold.
+
+## Batch 5
+
+Phase 8 started and finished 2026-12-20 on f922532 plus this checkpoint. Changed Compose, Nginx config, scripts/isolated/deployment.py, scripts/ops/{monitor.py,test_monitor.py,scheduled-backup.sh,systemd templates}, [operations](operations-runbook.md), backup guide, [testing](production-testing-report.md), audit, progress and handoff. PASS monitoring tests, Compose fault drills, make check, integration and production browsers 40/40. Live Linux service and external alerts pending. Next Phase 9.

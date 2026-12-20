@@ -10,12 +10,12 @@ The custom archive includes application schemas, migration checksums, users, per
 
 Install Bash, Docker with Compose, age (tested 1.3.1), shasum and flock. The helper expects the official PostgreSQL 17 container with local socket access for the named roles. Docker access confers host control. Restrict it to trusted operations staff. Generate the age identity on a separate offline recovery machine with age-keygen, escrow two encrypted copies with separate custodians and test access. Pin the verified public recipient on the database host. Keep old identities until every corresponding archive expires.
 
-Use a root-only file /etc/pwint/backup.env with shell assignments for DB_CONTAINER (current database container name), DB_NAME, DB_OWNER (database object owner), BACKUP_DIR (private absolute path outside the repository on encrypted storage), AGE_RECIPIENT (public age1 key). Verify the container and database against the deployment inventory after every recreation. Use a separate directory and keys per environment. Test a manual run before enabling this sample root crontab entry. The command prints the completed directory only after both pipeline stages and checksum validation pass.
+Use a root-only file /etc/pwint/backup.env with shell assignments for DB_CONTAINER (current database container name), DB_NAME, DB_OWNER (database object owner), BACKUP_DIR (private absolute path outside the repository on encrypted storage), BACKUP_STATE (private absolute status directory per environment), AGE_RECIPIENT (public age1 key). Verify the container and database against the deployment inventory after every recreation. Use a separate directory and keys per environment. Test a manual run before enabling this sample root crontab entry. The command prints the completed directory only after both pipeline stages and checksum validation pass.
 
 ```cron
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
-*/15 * * * * flock -n /run/pwint-backup.lock bash -ec 'set -a; source /etc/pwint/backup.env; bash /opt/pwint/scripts/ops/archive.sh backup'
+*/15 * * * * flock -n /run/pwint-backup.lock bash -ec 'set -a; source /etc/pwint/backup.env; bash /opt/pwint/scripts/ops/scheduled-backup.sh'
 ```
 
 This automates the local encrypted snapshot only. Attach a separately approved transfer job for completed directories only, excluding .partial entries. Use TLS, immutable versioned object storage in a separate account and failure region, upload-only prefix credentials without read/delete or retention override, independent audit records and a separate recovery reader. Record object version, trusted digest, release, migration level and snapshot start in a protected inventory. Independently download and verify the digest. A neighboring checksum alone cannot authenticate the source. No offsite job, storage or live schedule has been activated.
