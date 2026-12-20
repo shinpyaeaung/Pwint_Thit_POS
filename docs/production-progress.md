@@ -7,7 +7,7 @@ Read the owner’s `~/Downloads/PWINT_THIT_POS_PRODUCTION_MASTER_PLAN.md` (SHA-2
 | 0 | Audit and baseline | COMPLETE |
 | 1 | Code quality and architecture | COMPLETE |
 | 2 | Security hardening | COMPLETE |
-| 3 | Database and financial integrity | NOT STARTED |
+| 3 | Database and financial integrity | COMPLETE |
 | 4 | Reliability and failure recovery | NOT STARTED |
 | 5 | Performance and load testing | NOT STARTED |
 | 6 | Backup and disaster recovery | NOT STARTED |
@@ -33,3 +33,7 @@ Changed backend/cmd/{create-admin,migrate}/main.go, backend/internal/{authn/serv
 ## Batch 2 • 2026-12-20
 
 Phase 2 started and finished 2026-12-20 on 1a84773 plus this checkpoint. [Security evidence and recovery](security-hardening.md). Changed API startup and route tests, authentication/config/router and tests, migration 54, OTP SQL and generated bindings, staff form/types and browser spec, dependency manifests and locks, Docker backend and Nginx, example env, integration runner, readiness SQL, README and authentication, audit, progress and handoff docs. make check PASS (13 frontend cases), make test-integration PASS (30 top-level including browser wrapper, browser subtests run separately), make test-e2e-production PASS 40/40. Frozen pnpm install, pnpm audit, go mod verify, govulncheck and nginx -t passed. No live delivery, rollout or credential changes. Deployment gates S1/S2/O2 remain open. Proceed to Phase 3 isolated integrity work.
+
+Phase 2 checkpoint `5e21878`. Phase 3 started and finished 2026-12-20 on that revision plus the changes in the commit titled `test: verify Phase 3 financial integrity and synthetic restores`. See [testing record](production-testing-report.md) and [audit](production-readiness-audit.md). Changed both scripts/verify SQL files, backend/internal/testutil/integrity.go, migration restore helper and cost-layer tests, finance, POS, receiving, reports, purchasing and shipment tests, this file, audit, testing report and handoff. make check, integration, production browser (40/40), two synthetic restores and 15 uncached race integration runs passed after documented fixture and test-harness corrections. No unresolved synthetic discrepancies. Deployment, account access and operational gates remain open.
+
+**Batch 2 stopped after Phase 3.** Await continuation for Phase 4 reliability and recovery, followed by Phase 5 performance if Phase 4 clears. No deployment, real mail or live financial tests authorized.

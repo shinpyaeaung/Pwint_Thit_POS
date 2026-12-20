@@ -78,6 +78,9 @@ func TestTransferCostLayersIntegration(t *testing.T) {
 	legacyBatch := scalar("SELECT id::text FROM app.batches WHERE transfer_item_id=$1", legacyItem)
 	// Migration must move existing reservations with the physical stock.
 	call("adjust_inventory", map[string]any{"request_id": next(), "warehouse_id": dest, "batch_id": legacyBatch, "version": "1", "bucket": "RESERVED", "quantity_delta": "1", "reason": "Reserve fixture"})
+	if os.Getenv("TEST_RESTORE_WITH_COMPOSE") == "1" {
+		db = restoreFixture(t, db)
+	}
 	if e := Up(ctx, db, source); e != nil {
 		t.Fatal(e)
 	}
@@ -141,7 +144,11 @@ func TestTransferCostLayersIntegration(t *testing.T) {
 	if _, e := db.Exec(ctx, "UPDATE app.inventory_cost_layers SET unit_cost_mmk=1 WHERE batch_id=$1", batch); e == nil {
 		t.Fatal("cost history was mutable")
 	}
+	if os.Getenv("TEST_RESTORE_WITH_COMPOSE") == "1" {
+		db = restoreFixture(t, db)
+	}
 	if e := Up(ctx, db, source); e != nil {
 		t.Fatal(e)
 	}
+	testutil.CheckIntegrity(t, db)
 }

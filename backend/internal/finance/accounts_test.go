@@ -31,6 +31,7 @@ func TestManualStockAccountsIntegration(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ctx := context.Background()
 	conn := testutil.Database(t)
+	testutil.ReconcileAfter(t, conn)
 	if err := migrate.Up(ctx, conn, os.DirFS("../../../database/migrations")); err != nil {
 		t.Fatal(err)
 	}

@@ -27,6 +27,7 @@ func TestPOSIntegration(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ctx := context.Background()
 	conn := testutil.Database(t)
+	testutil.ReconcileAfter(t, conn)
 	if err := migrate.Up(ctx, conn, os.DirFS("../../../database/migrations")); err != nil {
 		t.Fatal(err)
 	}
@@ -193,6 +194,9 @@ func TestPOSIntegration(t *testing.T) {
    'missing',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]') FROM app.missing_products s),
    'operations',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY request_id),'[]') FROM app.stock_operations s),
    'approvals',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]') FROM app.approvals s),
+   'ledger',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]') FROM app.account_entries s),
+   'layers',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]') FROM app.inventory_cost_layers s),
+   'layer_movements',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]') FROM app.inventory_cost_movements s),
    'audit',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]') FROM app.audit_logs s)
   )::text`).Scan(&value)
 		if err != nil {
@@ -250,6 +254,14 @@ func TestPOSIntegration(t *testing.T) {
 		}
 	}
 	sale := call("POST", "/pos/checkout", body, owner, 201)
+	var once bool
+	if err = conn.QueryRow(ctx, `SELECT
+ (SELECT count(*) FROM app.sales WHERE request_id=$1)=1 AND
+ (SELECT count(*) FROM app.audit_logs WHERE action='sales.post' AND entity_id=$2)=1 AND
+ (SELECT count(*)=1 AND sum(settlement_mmk)=400000 FROM app.payment_allocations WHERE sale_id=$2) AND
+ (SELECT count(*)=1 AND sum(e.amount_mmk)=400000 FROM app.account_entries e JOIN app.payment_allocations a ON a.payment_id=e.payment_id WHERE a.sale_id=$2)`, body["request_id"], sale["id"]).Scan(&once); err != nil || !once {
+		t.Fatal("retry changed posting, audit or settlement cardinality", err)
+	}
 	invoice := call("GET", "/sales/"+sale["id"].(string), nil, owner, 200)
 	if !strings.HasPrefix(invoice["invoice_number"].(string), "INV-") || !strings.HasPrefix(invoice["order_number"].(string), "SO-") {
 		t.Fatal("missing business IDs", invoice)
@@ -452,6 +464,13 @@ func TestPOSIntegration(t *testing.T) {
 	var historySale string
 	err = conn.QueryRow(ctx, `WITH s AS(INSERT INTO app.sales(invoice_number,customer_id,warehouse_id,pricing_mode,sold_at,due_date,created_by) VALUES('CREDIT-500K',$1,'00000000-0000-0000-0000-000000000012','WHOLESALE',now(),'2099-01-01','00000000-0000-0000-0000-000000000001') RETURNING id), i AS(INSERT INTO app.sale_items(sale_id,line_number,product_id,unit_code,units_per_pack,quantity,unit_price_mmk) SELECT id,1,'00000000-0000-0000-0000-000000000020','BOTTLE',1,1,500000 FROM s) SELECT id::text FROM s`, specialCustomer).Scan(&historySale)
 	if err != nil {
+		t.Fatal(err)
+	}
+	// Include the historical landed-cost allocation, just as in the base fixture.
+	if _, err = conn.Exec(ctx, `INSERT INTO app.sale_item_batches(sale_item_id,batch_id,product_id,quantity,unit_cost_mmk)
+ SELECT i.id,b.id,i.product_id,i.base_quantity,b.actual_unit_cost_mmk FROM app.sale_items i
+ JOIN app.batches b ON b.product_id=i.product_id AND b.id='00000000-0000-0000-0000-000000000070'
+ WHERE i.sale_id=$1`, historySale); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = conn.Exec(ctx, `UPDATE app.sales SET status='POSTED',posted_at=now() WHERE id=$1`, historySale); err != nil {

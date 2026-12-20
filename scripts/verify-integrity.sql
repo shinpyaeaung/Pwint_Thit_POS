@@ -19,7 +19,7 @@ WHERE s.status='POSTED' AND i.base_quantity<>(
 
 SELECT 'posted_sale_snapshot_total_mismatches' AS check_name,count(*) AS violations
 FROM app.sales s WHERE s.status='POSTED' AND s.invoice_document IS NOT NULL
-AND (s.invoice_document->>'total_mmk')::numeric<>(
+AND (s.invoice_document->>'total_mmk')::numeric IS DISTINCT FROM (
  SELECT coalesce(sum(i.total_mmk),0) FROM app.sale_items i WHERE i.sale_id=s.id);
 
 SELECT 'negative_cash_ledger_positions' AS check_name,count(*) AS violations
@@ -29,4 +29,17 @@ FROM (SELECT sum(amount_mmk) OVER(PARTITION BY account_id ORDER BY occurred_at,s
 SELECT 'negative_person_debt_positions' AS check_name,count(*) AS violations
 FROM (SELECT sum(amount_mmk) OVER(PARTITION BY creditor_id,debt_side ORDER BY occurred_at,sequence) balance
  FROM app.account_entries WHERE creditor_id IS NOT NULL) entries WHERE balance<0;
+-- Legacy manual history may predate invoice snapshots. Never infer its cost from supplier prices.
+SELECT 'posted_sale_cost_snapshot_mismatches' AS check_name,count(*) AS violations
+FROM app.sales s WHERE s.status='POSTED' AND s.invoice_document IS NOT NULL
+AND (s.invoice_document->>'cost_mmk')::numeric IS DISTINCT FROM (
+ SELECT sum(b.total_cost_mmk) FROM app.sale_items i JOIN app.sale_item_batches b ON b.sale_item_id=i.id WHERE i.sale_id=s.id);
+
+SELECT 'overallocated_payments' AS check_name,count(*) AS violations
+FROM app.payments p WHERE p.status IN ('POSTED','REVERSED')
+AND p.amount_mmk<(SELECT sum(a.settlement_mmk) FROM app.payment_allocations a WHERE a.payment_id=p.id);
+
+SELECT 'payment_cash_entry_mismatches' AS check_name,count(*) AS violations
+FROM app.account_entries e JOIN app.payments p ON p.id=e.payment_id
+WHERE e.account_id IS NOT NULL AND e.amount_mmk<>CASE WHEN p.direction='IN' THEN p.amount_mmk ELSE -p.amount_mmk END;
 ROLLBACK;

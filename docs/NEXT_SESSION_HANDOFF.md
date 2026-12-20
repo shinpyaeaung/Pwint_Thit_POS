@@ -327,3 +327,7 @@ Stop here. On “continue next phase” reconcile Git first, then resume Phase 2
 ## 2026-12-20 • batch 2, Phase 2
 
 Owner selected OTP-only staging and production. Password API only for explicit local development and isolated tests. See security-hardening.md for rollout gates and recovery. Migration 54 tested only on disposable databases. Do not deploy or reuse existing local images for production. Security checks passed within local scope. Continue to Phase 3 in this batch, then stop.
+
+## 2026-12-20 • batch 2, Phase 3
+
+Phase 2 is 5e21878. Phase 3 adds test-only reconciliation and restore evidence plus enhanced diagnostic SQL. No deployment. The running local database remains on migration 53. Read [progress](production-progress.md), [security](security-hardening.md), [testing](production-testing-report.md) and [audit](production-readiness-audit.md) before continuing. Check Git, preserve the original master plan and use disposable databases. Existing credentials and access still require separate target verification and approval. The next authorized batch begins with Phase 4, then Phase 5 if unblocked. Stop pending continuation.

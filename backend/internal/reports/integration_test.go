@@ -19,6 +19,11 @@ import (
 func TestReportsIntegration(t *testing.T) {
 	ctx := context.Background()
 	conn := testutil.Database(t)
+	t.Cleanup(func() {
+		if !t.Failed() {
+			testutil.CheckMissingCost(t, conn)
+		}
+	})
 	if err := migrate.Up(ctx, conn, os.DirFS("../../../database/migrations")); err != nil {
 		t.Fatal(err)
 	}
@@ -163,6 +168,7 @@ func TestReportsIntegration(t *testing.T) {
 	}
 	metric(read("damage", feb), "estimated_loss_mmk", "60000.0000")
 	metric(read("missing", feb), "estimated_loss_mmk", "60000.0000")
+	testutil.CheckIntegrity(t, conn)
 	// Withholding profit is safer than falling back to supplier prices for an unallocated sale.
 	exec(`INSERT INTO app.sales(id,invoice_number,warehouse_id,pricing_mode,sold_at,created_by) VALUES('10000000-0000-0000-0000-000000000007','REPORT-INCOMPLETE','00000000-0000-0000-0000-000000000012','RETAIL','2020-03-02 00:00:00+00','00000000-0000-0000-0000-000000000001');
  INSERT INTO app.sale_items(sale_id,line_number,product_id,unit_code,units_per_pack,quantity,unit_price_mmk) VALUES('10000000-0000-0000-0000-000000000007',1,'00000000-0000-0000-0000-000000000020','BOTTLE',1,1,40000);

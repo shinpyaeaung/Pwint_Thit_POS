@@ -26,6 +26,7 @@ func TestLandedPricingIntegration(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ctx := context.Background()
 	conn := testutil.Database(t)
+	testutil.ReconcileAfter(t, conn)
 	if e := migrate.Up(ctx, conn, os.DirFS("../../../database/migrations")); e != nil {
 		t.Fatal(e)
 	}

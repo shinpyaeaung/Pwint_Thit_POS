@@ -26,6 +26,11 @@ func TestFinanceIntegration(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ctx := context.Background()
 	conn := testutil.Database(t)
+	t.Cleanup(func() {
+		if !t.Failed() {
+			testutil.CheckMissingCost(t, conn)
+		}
+	})
 	if err := migrate.Up(ctx, conn, os.DirFS("../../../database/migrations")); err != nil {
 		t.Fatal(err)
 	}
@@ -255,6 +260,7 @@ func TestFinanceIntegration(t *testing.T) {
 		t.Fatal("empty date range", empty)
 	}
 	call("GET", "/finance/profit?from=2026-03-02&to=2026-01-01", nil, owner, 400)
+	testutil.CheckIntegrity(t, conn)
 	// Never silently replace missing landed allocations with supplier price or zero profit.
 	if _, err = conn.Exec(ctx, `WITH s AS(INSERT INTO app.sales(invoice_number,warehouse_id,pricing_mode,sold_at,created_by) VALUES('UNCOSTED','00000000-0000-0000-0000-000000000012','RETAIL',now(),'00000000-0000-0000-0000-000000000001') RETURNING id) INSERT INTO app.sale_items(sale_id,line_number,product_id,unit_code,units_per_pack,quantity,unit_price_mmk) SELECT id,1,'00000000-0000-0000-0000-000000000020','BOTTLE',1,1,500 FROM s;UPDATE app.sales SET status='POSTED',posted_at=now() WHERE invoice_number='UNCOSTED'`); err != nil {
 		t.Fatal(err)
