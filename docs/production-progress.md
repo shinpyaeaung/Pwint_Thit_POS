@@ -9,7 +9,7 @@ Read the owner’s `~/Downloads/PWINT_THIT_POS_PRODUCTION_MASTER_PLAN.md` (SHA-2
 | 2 | Security hardening | COMPLETE |
 | 3 | Database and financial integrity | COMPLETE |
 | 4 | Reliability and failure recovery | COMPLETE |
-| 5 | Performance and load testing | NOT STARTED |
+| 5 | Performance and load testing | COMPLETE |
 | 6 | Backup and disaster recovery | NOT STARTED |
 | 7 | Production deployment | NOT STARTED |
 | 8 | Monitoring and observability | NOT STARTED |
@@ -41,3 +41,7 @@ Phase 2 checkpoint `5e21878`. Phase 3 started and finished 2026-12-20 on that re
 ## Batch 3
 
 Phase 4 started and finished 2026-12-20 on e1eae52 plus the changes in the Phase 4 commit. Files include database migration 55, pos.sql, generated models, querier and POS queries, POS service and tests, POS.tsx, manual-accounts.spec.ts, scripts/isolated/{stack,recovery}.py, this file, audit, [testing record](production-testing-report.md) and handoff. PASS make check, integration, production browsers 40/40 and isolated recovery including two cashiers and 13 diagnostics. RCV1 resolved locally. Physical failure and target deployment remain unverified. Continue to Phase 5 in this batch.
+
+Phase 4 checkpoint `5214c51`. Phase 5 started and finished 2026-12-20 on that revision plus the changes in the commit titled `perf: defer inventory cost lookup and record Phase 5 load tests`. Changed database/queries/receiving.sql, generated backend/internal/database/receiving.sql.go, scripts/isolated/load.py, frontend/tests/{authentication,product-images}.spec.ts, this file, audit, [testing record](production-testing-report.md) and handoff. PASS generation, make check, integration, production browsers 40/40 and 5–50 client load tests with zero errors and 13 integrity checks. See testing record for proposed targets and limits. Sustained staging performance, access, secrets, disaster recovery and release gates remain open.
+
+**Batch 3 stopped after Phase 5.** Wait for continuation before Phase 6 backup and disaster recovery, followed by Phase 7 deployment configuration if unblocked. No release authorization.

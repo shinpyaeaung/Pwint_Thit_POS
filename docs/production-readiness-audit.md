@@ -111,3 +111,9 @@ D1 database regression and synthetic upgrade evidence satisfied for this phase. 
 ## Phase 4 • interrupted checkout
 
 **RCV1 • P1 • resolved locally.** Dropping the final response then refreshing POS discarded the in-memory request ID. A cashier could rebuild a posted order. POS.tsx now retains the request UUID per cashier and tab before sending. The POS service, SQL queries and migration 55 serialize recovery with checkout and retire unposted references. See [regressions and recovery procedure](production-testing-report.md). Roll out schema first and drain older writers. Require supervisor reconciliation after tab loss. No changes to pricing, inventory valuation or existing sales. Deployment remains on hold.
+
+## Phase 5 • performance
+
+**PERF1 • P2 • query change verified locally.** In database/queries/receiving.sql, broad inventory searches computed cost for every matching row before pagination. Projecting cost after pagination and permission checks reduced mean statement time from 6.922 to 3.905 ms. All five pages retained the expected quantities and costs. No index, price, accounting, permission or schema change. The 50-user p95 for this route was higher on the second run. Repeat under sustained staging traffic.
+
+**O1 • P1 • open for launch.** [Local workload evidence and proposed targets](production-testing-report.md) cover short synthetic bursts. The pool reached 10 active connections and monthly reporting was the most expensive measured SQL family. Confirm workload and capacity with the owner, measure sustained performance against representative history and verify offsite restoration before release. No infrastructure purchased.

@@ -51,3 +51,48 @@ The Python lab needs Docker, Go and Python 3. It builds in temporary storage, st
 2. After reconnecting, retry the same pending checkout or reload POS in the same tab as the same cashier and choose **Check sale status**. Only the request UUID is retained in tab storage. The API locks that request and either opens its invoice or records an immutable, audited closure for an unposted request. Repeat the check if interrupted.
 3. Match the posted invoice with the goods and payment before releasing goods. Only rebuild a cart after confirmed closure and reconciliation of any money already received. If the tab, storage, session access or permissions are lost, pause and have an authorized supervisor compare invoices, payment records, actual cash or bank references, inventory and audit history. Escalate any ambiguity. Never edit posted records or blindly resubmit.
 4. During email failure, valid sessions can continue while the API is reachable and permissions remain valid. New sign-ins require delivery. Follow [account recovery](security-hardening.md). Never bypass OTP. If storage fails, stop writes, restore capacity under operator control, check readiness and reconcile before resuming.
+
+## Batch 3 • Phase 5 • 20 December 2026
+
+### Reproduction and scope
+
+Run `make check` then `python3 -B scripts/isolated/load.py` from the repository root with Docker running. The lab uses Python threads, Go API on loopback and PostgreSQL 17 Alpine with pg_stat_statements and cgroup v2. Host was an Apple M4 Pro with 12 cores and 24 GiB. Docker reported 2 CPUs and 1.91 GiB. API pool limit was 10. No production records, passwords or email traffic were used. Run separately from the browser suite.
+
+The assumed retail workload has 1,002 products, one warehouse, 100 generated products with opening movements of 100 units each, plus the standard fixture. Each generated product has a PostgreSQL image row using the same 483,991 byte project PNG. Total image payload was 48,399,100 bytes. Setup included 100 single-item sales via the API. A single client warmed up with two rounds (14 requests including one checkout). Measurements used the same database in ascending concurrency, so later reports had more history. Sessions were pre-seeded for distinct synthetic owners.
+
+Each barrier-started client ran five rounds with no think time. Each round included broad catalog and inventory searches, POS lookup, uncached image retrieval, account list and current-month sales report. Rounds 1, 3 and 5 added a quote and a cash checkout against a distinct product per client and a shared cash account. Each request opened a TCP connection. Timing covered send through full body read. Percentiles use nearest ranks. Unexpected status, empty or invalid JSON or wrong image bytes fail the run. See Phase 4 for same-stock contention.
+
+### Results after the inventory change
+
+| Users | Requests | Seconds | Requests/s | p50 / p95 / p99 ms | Errors | Peak connected / active | DB cores avg |
+|---:|---:|---:|---:|---|---:|---|---:|
+| 5 | 180 | 0.41 | 438.6 | 6.9 / 30.7 / 78.7 | 0 | 5 / 5 | 1.42 |
+| 10 | 360 | 0.64 | 558.8 | 10.5 / 51.0 / 86.3 | 0 | 10 / 9 | 1.66 |
+| 25 | 900 | 1.46 | 616.8 | 34.8 / 71.5 / 91.3 | 0 | 10 / 9 | 1.62 |
+| 50 | 1,800 | 3.95 | 456.1 | 92.1 / 219.7 / 272.7 | 0 | 10 / 10 | 1.69 |
+
+| Operation | API p95 ms at 5 / 10 / 25 / 50 users | SQL mean / max ms, all levels |
+|---|---|---|
+| Catalog | 25.2 / 61.9 / 47.3 / 146.6 | 6.697 / 24.145 |
+| Inventory | 10.4 / 29.2 / 50.7 / 185.5 | 3.905 / 14.728 |
+| POS search | 38.3 / 61.2 / 73.5 / 141.3 | 23.166 / 48.151 |
+| Image | 6.9 / 9.9 / 40.1 / 110.7 | 1.055 / 8.613 |
+| Quote | 17.5 / 22.4 / 59.8 / 162.2 | 13.723 / 151.495 combined with checkout |
+| Cash checkout | 93.0 / 122.6 / 116.4 / 253.3 | Same SQL family as quote |
+| Accounts | 6.0 / 7.2 / 32.8 / 144.7 | Included in other statements |
+| Sales report | 16.6 / 30.8 / 77.4 / 272.7 | 48.098 / 141.590 |
+
+PASS. Zero errors in 3,240 measured calls. The 371 posted invoices including setup and warm-up matched 14,840,000 MMK in receipts and 9,637 remaining units. All 13 reconciliation checks passed. Database size grew from 68,818,611 to 71,784,115 bytes. This excludes WAL and backup capacity. Peak sampled API CPU was 33.2% by ps, RSS 42,608 KiB. Database cgroup memory including cache peaked at 358,572,032 bytes in samples. CPU usage deltas include monitoring overhead. Only 2, 2, 5 and 12 samples per level, so peaks can be missed.
+
+### Findings and capacity
+
+* On 5214c51 with the same workload before the SQL change, inventory SQL averaged 6.922 ms over 450 calls, max 20.284 ms. ListInventory calculated cost for 100 matches while returning 20. Moving the unchanged cost function into the permission-gated page projection cut mean SQL time by 44%. The new check validates costs, quantities and unique coverage over five pages. Inventory API p95 changed from 16.7 / 29.7 / 57.4 / 165.0 ms to the table above. The 50-user tail worsened in this sample. No consistent end-to-end improvement established.
+* The largest SQL costs were monthly reporting and POS search. Throughput fell from 617 to 456 requests/s at the final step with all pool slots active. History grew during the sweep, so concurrency alone cannot explain the drop. Profile realistic date ranges and search patterns with staging query plans before changing indexes or raising the connection limit.
+* Proposed for owner review at 5–25 concurrent users on staging over 30 minutes with representative history and linked images — at least 50 mixed requests/s, p95 reads under 250 ms, checkout and monthly reports under 1 second, unexpected errors below 0.5%, zero duplicate or inconsistent transactions. Repeat with 50-user bursts, WAN latency, normal cashier permissions, mixed writes and backups running. The short local samples cannot establish sustained capacity or launch acceptance.
+* For that assumed small shop workload, trial 4 vCPU, 8 GiB RAM and 80 GiB SSD for an application and database sharing a VPS. This leaves CPU headroom over the roughly 1.7 DB cores observed plus the separate Go process. Memory and disk are provisional allowances for cache, OS, WAL, logs, maintenance and growth. At this image size 10,000 photos alone require about 4.84 GB. Confirm retention, peak registers, image distribution, actual row counts and growth before purchase. Size offsite storage separately.
+
+### Frontend and regression evidence
+
+The production HTML referenced four entry assets totaling 620,264 bytes raw and 188,712 bytes gzip. All 53 JavaScript and CSS assets together were 1,369,483 bytes raw and 424,758 bytes gzip. The latter includes lazy chunks. These are local gzip level 6 estimates, excluding images, HTML and API traffic. Production preview on localhost showed a visible email field at 51 ms after navigation in Chromium. The authenticated product creation form was visible at 830 ms and 366 ms across the two browser runs. These are individual Playwright observations of field visibility under parallel suite load. They include assertion scheduling and do not measure WAN or real-user page speed.
+
+PASS on the Phase 5 working tree based on 5214c51. On 20 December 2026 local time, `make generate` regenerated the sqlc binding. `make check` at 19:08:04 passed including 13 frontend cases and production build. `make test-integration` at 19:08:14 passed including authorized inventory costs and restricted output. Its two browser groups skip by design and both ran via `make test-e2e-production` at 19:08:23–19:10:42 with 36 + 4 passing. Development browser mode omitted in favor of the production bundle. No real mail or deployment tests.

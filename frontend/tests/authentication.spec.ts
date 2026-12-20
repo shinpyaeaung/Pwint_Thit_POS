@@ -6,6 +6,10 @@ test.use({ trace: 'off' })
 test('redirects signed-out visitors and restores a secure session after reload', async ({ page }) => {
   await page.goto('/users')
   await expect(page).toHaveURL(/\/login\?next=/)
+  await expect(page.getByLabel('Email address')).toBeVisible()
+  if (process.env.E2E_PRODUCTION === '1') {
+    console.log('Preview login visible (ms)', await page.evaluate(() => Math.round(performance.now())))
+  }
   await page.getByLabel('Email address').fill('browser-owner@example.com')
   await page.getByRole('button', { name: 'Send sign-in code' }).click()
   const field = page.getByLabel('6-digit verification code')

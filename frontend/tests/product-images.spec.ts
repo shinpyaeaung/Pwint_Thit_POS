@@ -22,6 +22,10 @@ test('upload, persist, replace and remove product photos with responsive officia
   const first = Buffer.concat([await image('red', 5000, 3000), Buffer.alloc(3 * 1024 * 1024)]), second = await image('noise', 1600, 1200)
   expect(second.length).toBeGreaterThan(2 * 1024 * 1024)
   await page.goto('/products/new')
+  await expect(page.getByLabel('Product name', { exact: true })).toBeVisible()
+  if (process.env.E2E_PRODUCTION === '1') {
+    console.log('Preview product form visible (ms)', await page.evaluate(() => Math.round(performance.now())))
+  }
   await page.getByLabel('Product name', { exact: true }).fill(name)
   await page.getByLabel('Upload product image').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: first })
   await expect(page.getByRole('img', { name: 'Product preview', exact: true })).toBeVisible()
