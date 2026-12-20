@@ -3,12 +3,12 @@
 set -euo pipefail
 umask 077
 : "${DB_CONTAINER:?}" "${DB_OWNER:?}"
-[[ $DB_OWNER =~ ^[a-z_][a-z0-9_]*$ ]]
+[[ $DB_OWNER =~ ^[a-z_][a-z0-9_]*$ ]] || exit 1
 pg() { docker exec -i -u postgres "$DB_CONTAINER" "$@"; }
 case "${1:-}" in
   backup)
     : "${DB_NAME:?}" "${BACKUP_DIR:?}" "${AGE_RECIPIENT:?}"
-    [[ $DB_NAME =~ ^[a-z_][a-z0-9_]*$ && $AGE_RECIPIENT == age1* ]]
+    [[ $DB_NAME =~ ^[a-z_][a-z0-9_]*$ && $AGE_RECIPIENT == age1* ]] || exit 1
     mkdir -p "$BACKUP_DIR"
     work=$(mktemp -d "$BACKUP_DIR/.partial.XXXXXXXX")
     trap 'rm -f "$work/data.age" "$work/sha256"; rmdir "$work" 2>/dev/null || true' EXIT
@@ -23,7 +23,7 @@ case "${1:-}" in
     ;;
   restore)
     : "${RECOVERY_DB:?}" "${AGE_IDENTITY:?}" "${2:?archive directory}"
-    [[ $RECOVERY_DB =~ ^restore_[a-z0-9_]{1,48}$ ]]
+    [[ $RECOVERY_DB =~ ^restore_[a-z0-9_]{1,48}$ ]] || exit 1
     # Check the single expected file, never arbitrary paths in an external manifest.
     [[ $(cd "$2" && shasum -a 256 data.age) == "$(cat "$2/sha256")" ]] || exit 1
     work=$(mktemp -d "${TMPDIR:-/tmp}/pwint-restore.XXXXXXXX")

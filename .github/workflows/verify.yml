@@ -1,0 +1,91 @@
+name: POS release checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: Prepare encrypted candidate and request protected reviews
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      candidate: ${{ steps.bundle.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.16.0
+          package-manager-cache: false
+      - name: Locked dependencies and source checks
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.3.4 --activate
+          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir frontend audit --audit-level high
+          (cd backend && go mod download && go mod verify && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...)
+          make generate
+          test -z "$(git status --porcelain -- backend/internal/database backend/go.mod backend/go.sum frontend/pnpm-lock.yaml)"
+          go install filippo.io/age/cmd/age@v1.3.1
+          go install filippo.io/age/cmd/age-keygen@v1.3.1
+          bash scripts/ci/test-gates.sh
+          pnpm --dir frontend exec playwright install --with-deps webkit
+          google-chrome --version
+      - name: Race, vet, lint, unit, types, build, integration and production browsers
+        run: bash scripts/ci/verify.sh
+      - name: Build and scan application images
+        run: bash scripts/ci/package.sh "$RUNNER_TEMP/candidate"
+      - name: Verify the exact images on disposable Compose projects
+        run: |
+          export LAB_RELEASE="$(cat "$RUNNER_TEMP/candidate/RELEASE")"
+          python3 -B scripts/isolated/deployment.py
+      - name: Seal the candidate for offline custody
+        id: bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+        env:
+          RECIPIENT: ${{ vars.RELEASE_AGE_RECIPIENT }}
+        run: bash scripts/ci/seal.sh
+      - name: Retain encrypted images only
+        if: steps.bundle.outputs.candidate != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: pwint-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate.tar.age
+          retention-days: 7
+          if-no-files-found: error
+  staging-review:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main' && needs.verify.outputs.candidate != ''
+    environment: staging
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Confirm the staging reviewer selected this exact candidate
+        env:
+          CANDIDATE: ${{ needs.verify.outputs.candidate }}
+          REVIEW: ${{ secrets.STAGING_REVIEW }}
+        run: test -n "$CANDIDATE" && test "$CANDIDATE" = "$REVIEW"
+  production-review:
+    needs: [verify, staging-review]
+    if: github.ref == 'refs/heads/main' && needs.staging-review.result == 'success'
+    environment: production
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Confirm production review only
+        env:
+          CANDIDATE: ${{ needs.verify.outputs.candidate }}
+          REVIEW: ${{ secrets.PRODUCTION_REVIEW }}
+        run: test -n "$CANDIDATE" && test "$CANDIDATE" = "$REVIEW"

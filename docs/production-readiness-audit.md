@@ -135,3 +135,9 @@ Local monitoring and outage exercises passed. See [operations](operations-runboo
 **QA1 • P2 • resolved in test scope.** Browser permissions coverage assumed one page. The finance and price tests relied on separate wall-clock readings to represent ordered transactions and valid sessions. The [testing record](production-testing-report.md) documents observed failures, deterministic ordering, added negative controls and passing repeats. No production date or authorization rules changed. Verify clock synchronization on staging and investigate any recurrence before release.
 
 **R1 • P1 • still open.** All four local targets passed after corrections. Candidate pipeline enforcement, actual staging acceptance, owner UAT and go-live approval remain pending. Local regression success does not close the external security or operational gates.
+
+## Phase 10 • release checks
+
+**CI1 • P1 • corrected locally.** Application container findings and shell guard portability addressed. See [scan and failure evidence](production-testing-report.md). Repeat on the approved architecture, review third-party database and host images and confirm storage capacity. Do not promote local rehearsal tags.
+
+**R1 • P1 • open for launch.** Reviewed workflow, read-only permissions, isolated checks, encrypted packaging and explicit review comparisons are prepared. Follow [release management](release-management.md) to configure protected environments and required checks, verify a real failed gate and collect independent review and UAT evidence. No hosted execution or admin changes.

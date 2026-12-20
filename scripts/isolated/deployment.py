@@ -51,7 +51,7 @@ def run(stage):
     try:
         for name in ['backend','frontend']:
             tag = 'pwint-'+name+':'+release
-            sp.run(['docker','tag','pwint-lab-'+name+':phase7',tag],check=True)
+            sp.run(['docker','tag','pwint-'+name+':'+os.environ['LAB_RELEASE'] if 'LAB_RELEASE' in os.environ else 'pwint-lab-'+name+':phase7',tag],check=True)
             tags.append(tag)
         compose('config','-q')
         compose('up','-d','--no-build','--pull','never','--wait','--wait-timeout','100')

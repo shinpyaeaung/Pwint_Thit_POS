@@ -14,7 +14,7 @@ Read the owner’s `~/Downloads/PWINT_THIT_POS_PRODUCTION_MASTER_PLAN.md` (SHA-2
 | 7 | Production deployment | COMPLETE |
 | 8 | Monitoring and observability | COMPLETE |
 | 9 | Comprehensive testing | COMPLETE |
-| 10 | CI/CD and release management | NOT STARTED |
+| 10 | CI/CD and release management | COMPLETE |
 | 11 | User acceptance testing | NOT STARTED |
 | 12 | Final production review | NOT STARTED |
 
@@ -61,3 +61,7 @@ Phase 8 started and finished 2026-12-20 on f922532 plus this checkpoint. Changed
 Phase 8 checkpoint `5a0b1bd`. Phase 9 started and finished 2026-12-20 on that revision plus the commit titled `test: certify Phase 9 regressions and mobile OTP access`. Changed browser_test.go in authn, accounts_test.go in finance, distribution_test.go and pricing_test.go in POS, frontend/playwright.config.ts, authentication.spec.ts, mobile-otp.spec.ts, [testing record](production-testing-report.md), audit, progress and handoff. Final PASS make check, integration, both browser modes 42/42 each, targeted race repeats, crash, encrypted recovery, container and load drills after documented test corrections. Target clock, UAT, operational and security gates outstanding.
 
 **Batch 5 stopped after Phase 9.** Await continuation for Phase 10 CI/CD and release management then Phase 11 user acceptance if unblocked. No deployment.
+
+## Batch 6
+
+Phase 10 started and finished 2026-12-20 on e112c9d plus this checkpoint. Changed .github/workflows/verify.yml, scripts/ci scripts and isolated Compose file, scripts/isolated/deployment.py, scripts/ops/archive.sh, compose.production.yaml, both Dockerfiles, nginx-main.conf, runtime-packages, [release guide](release-management.md), deployment guide, [test report](production-testing-report.md), audit, progress and handoff. PASS local gates, check, integration, production browsers 42/42, dependency and two application scans, staging/production simulations and restore after documented corrections. Hosted protections, reviews, infrastructure and release approval pending. Next Phase 11.
