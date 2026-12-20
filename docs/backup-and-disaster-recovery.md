@@ -41,3 +41,7 @@ done
 Run `python3 -B scripts/isolated/restore.py` with Go, Docker, Python 3, shasum, age and age-keygen. On 1e38344 plus Phase 6 files the lab created a new PostgreSQL 17 container and restored into a second database there. The encrypted archive was 53,830,747 bytes. Backup took 2.76 seconds, restore 1.96 seconds and restore including data checks 3.61 seconds. All 82 compared tables matched by count and ordered row digest, including 55 migration records, 51 synthetic users, 100 invoice snapshots, 9,908 available units, 4,000,000 MMK receipts and 100 valid image hashes. No sessions or OTP challenges restored. All 13 diagnostics passed. A damaged file, truncated ciphertext with recalculated checksum and reuse of the existing recovery name were refused.
 
 These timings exclude infrastructure, remote transfer, key retrieval, investigation, approvals and reopening. The lab used the bootstrap owner and temporary keys. Live roles, offsite recovery, retention, alert delivery and end-to-end RPO/RTO remain unverified launch gates.
+
+### Phase 7 role-separated recovery
+
+For the [deployment stack](production-deployment-guide.md), set DB_OWNER=pwint_migrate, the login that assumes pwint_owner. Bootstrap the same roles in a clean recovery cluster first. The helper assigns ownership and connection permissions on the new database. Reapply docker/grants.sql as pwint_migrate in the recovered database before testing as pwint_api. This path passed a second synthetic restore with a posted invoice and no restored sessions. Live recovery remains unverified.

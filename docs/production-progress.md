@@ -11,7 +11,7 @@ Read the owner’s `~/Downloads/PWINT_THIT_POS_PRODUCTION_MASTER_PLAN.md` (SHA-2
 | 4 | Reliability and failure recovery | COMPLETE |
 | 5 | Performance and load testing | COMPLETE |
 | 6 | Backup and disaster recovery | COMPLETE |
-| 7 | Production deployment | NOT STARTED |
+| 7 | Production deployment | COMPLETE |
 | 8 | Monitoring and observability | NOT STARTED |
 | 9 | Comprehensive testing | NOT STARTED |
 | 10 | CI/CD and release management | NOT STARTED |
@@ -49,3 +49,7 @@ Phase 4 checkpoint `5214c51`. Phase 5 started and finished 2026-12-20 on that re
 ## Batch 4
 
 Phase 6 started and finished 2026-12-20 on 1e38344 plus this checkpoint. Files include .gitignore, scripts/ops/archive.sh, scripts/isolated/{restore,stack}.py, [backup guide](backup-and-disaster-recovery.md), audit, testing record, handoff and this file. Encrypted restore matched 82 tables and passed 13 checks. PASS make check, integration and production browsers 40/40. Owner approval of RPO/RTO, offsite storage and live operations outstanding. Next Phase 7 configuration.
+
+Phase 6 checkpoint `0f55178`. Phase 7 started and finished 2026-12-20 on that revision plus the commit titled `ops: isolate production Compose roles and verify Phase 7 containers`. Changed .dockerignore, compose.production.yaml, docker/{bootstrap.sql,grants.sql,nginx.conf,edge.conf.example,production.env.example}, scripts/isolated/{stack,deployment}.py, scripts/ops/{archive.sh,check-environment.py}, [deployment guide](production-deployment-guide.md), backup guide, [testing record](production-testing-report.md), audit, handoff and progress. PASS builds, staging and production labs, role recovery, Nginx templates, environment validation, make check, integration and production browsers 40/40. Target infrastructure, credentials, public delivery, monitoring, offsite recovery and UAT remain pending.
+
+**Batch 4 stopped after Phase 7.** Await authorization for Phase 8 monitoring and observability followed by Phase 9 comprehensive testing. Launch remains on hold.

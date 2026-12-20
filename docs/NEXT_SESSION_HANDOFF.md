@@ -343,3 +343,7 @@ Phase 4 is 5214c51. Phase 5 measured synthetic load and deferred inventory cost 
 ## 2026-12-20 • batch 4, Phase 6
 
 Encrypted restore rehearsal passed. See [backup guide](backup-and-disaster-recovery.md). No cron installation, offsite transfer or credential change. Continue only with Phase 7 configuration in this batch.
+
+## 2026-12-20 • batch 4, Phase 7
+
+Phase 6 is 0f55178. The Phase 7 checkout was tested with freshly built images in random disposable Compose projects. See [progress](production-progress.md), [deployment guide](production-deployment-guide.md), [recovery](backup-and-disaster-recovery.md) and [evidence](production-testing-report.md). The lab needs age and age-keygen on PATH. No live deployment or change to the existing Compose project. Keep release on hold. Stop until continuation for Phases 8 and 9.

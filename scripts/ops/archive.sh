@@ -30,7 +30,18 @@ case "${1:-}" in
     trap 'rm -f "$work/archive"; rmdir "$work"' EXIT
     age -d -i "$AGE_IDENTITY" -o "$work/archive" "$2/data.age"
     pg pg_restore --list <"$work/archive" >/dev/null
-    pg createdb -U postgres -T template0 -O "$DB_OWNER" "$RECOVERY_DB"
+    if [[ $DB_OWNER == pwint_migrate ]]; then
+      pg createdb -U postgres -T template0 -O pwint_owner "$RECOVERY_DB"
+      pg psql -X -U postgres -v ON_ERROR_STOP=1 -d "$RECOVERY_DB" <<'SQL'
+BEGIN;
+REVOKE ALL ON DATABASE :"DBNAME" FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"DBNAME" TO pwint_migrate, pwint_api;
+ALTER ROLE pwint_migrate IN DATABASE :"DBNAME" SET role TO pwint_owner;
+COMMIT;
+SQL
+    else
+      pg createdb -U postgres -T template0 -O "$DB_OWNER" "$RECOVERY_DB"
+    fi
     pg pg_restore -U "$DB_OWNER" --single-transaction --exit-on-error --no-owner --no-acl \
       -d "$RECOVERY_DB" <"$work/archive"
     ;;

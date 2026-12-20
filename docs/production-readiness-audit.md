@@ -121,3 +121,7 @@ D1 database regression and synthetic upgrade evidence satisfied for this phase. 
 ## Phase 6 • O1 remains P1 for launch
 
 [Rehearsal](backup-and-disaster-recovery.md) verified encrypted logical recovery including images, financial history and refusal of existing targets. Operator must approve loss and downtime budgets, activate protected storage and scheduling, verify independent retrieval and repeat with deployment roles. No live backups taken.
+
+## Phase 7 • deployment isolation
+
+**O2 • P1 • local configuration verified, launch checks open.** The production Compose file separates bootstrap, non-login ownership, migration and API roles. Denied operations, private ports, database restart, real checkout and role-aware restore passed in both the deployment work and [test record](production-testing-report.md). Unlike the development stack, the production file requires an external settings file for the documented procedure. Review grants against every workflow on the final candidate. Recheck base images, staging migration and rollback, firewall, trusted TLS and shared OTP limits. S1/S2 require operator access, integration inventory and credential review. O1 still requires offsite verification, sustained load and owner acceptance. No launch approval.

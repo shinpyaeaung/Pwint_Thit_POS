@@ -8,3 +8,12 @@
 .tools
 .tmp
 backend/bin
+**/.env*
+**/*.age
+**/*.agekey
+**/*.dump
+**/*.pem
+**/*.key
+.pnpm-store
+frontend/tests
+frontend/tests-unit

@@ -144,7 +144,7 @@ class Stack:
     def request(self, path, data=None, user=0, timeout=19):
         conn = http.client.HTTPConnection('127.0.0.1', self.api_port, timeout=timeout)
         try:
-            headers = {'Origin': ORIGIN, 'X-Pwint-Thit-Request': '1', 'Content-Type': 'application/json',
+            headers = {'Origin': getattr(self, 'origin', ORIGIN), 'X-Pwint-Thit-Request': '1', 'Content-Type': 'application/json',
                        'Cookie': 'pwint_session=' + self.tokens[user]}
             conn.request('GET' if data is None else 'POST', '/api/v1' + path,
                          None if data is None else json.dumps(data), headers)

@@ -100,3 +100,11 @@ PASS on the Phase 5 working tree based on 5214c51. On 20 December 2026 local tim
 ## Batch 4 • Phase 6 • 20 December 2026
 
 1e38344 plus recovery files. PASS python3 -B scripts/isolated/restore.py including corruption checks and 82 table comparisons. See [timings and limits](backup-and-disaster-recovery.md). 19:14:01–19:16:35 PASS make check (13 frontend), make test-integration and make test-e2e-production (36 + 4). Browser subtests intentionally separate. Production preview selected over dev mode. No live data or external storage.
+
+## Batch 4 • Phase 7 • 20 December 2026
+
+0f55178 plus deployment changes. PASS 19:21:14–19:23:48 make check (13 frontend cases), make test-integration and make test-e2e-production (36 + 4 Chromium and WebKit). The integration wrapper skips both browser groups by design and production preview runs them separately. Development browser mode omitted.
+
+* Both existing multi-stage Dockerfiles built locally via docker build with DOCKER_BUILDKIT=0. The Compose plugin and buildx were unavailable, so the lab used standalone docker-compose 5.5.1 and the legacy builder. Use supported BuildKit on a release builder and record approved digests there.
+* PASS python3 -B scripts/isolated/deployment.py. Separate disposable staging and production projects passed config checks, startup and 55 migrations as pwint_owner. Only Nginx published on loopback. API and frontend ran non-root. Nginx syntax, health and session succeeded, password route returned 404. As pwint_api, table, role and database creation, migration checksum update and audit deletion were denied. A cash checkout through Nginx, PostgreSQL restart, replay of the same invoice and 13 diagnostics passed in both modes. The second run also verified encrypted recovery into a fresh database with the deployment roles, reapplied grants and one readable sale with zero restored sessions.
+* PASS host edge template nginx -t using temporary self-signed paths in a network-disabled Nginx container. Environment validator accepted distinct synthetic files and refused a repeated environment. The lab injected fixture sessions and used no real Resend key. Private network tests do not establish public TLS, sender readiness or provider firewall behavior. No live staging, upgrades of existing clusters, external access or real release rollback tested.

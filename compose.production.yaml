@@ -1,0 +1,101 @@
+name: pwint-${POS_ENV:?}
+x-limits: &limits
+  mem_limit: 512m
+  cpus: 1
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+x-app: &app
+  <<: *limits
+  image: pwint-backend:${RELEASE:?}
+  build: {context: ., dockerfile: docker/backend.Dockerfile}
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+  networks: [data]
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 10s
+services:
+  postgres:
+    <<: *limits
+    image: postgres:17-alpine
+    cpus: 2
+    mem_limit: 2g
+    shm_size: 256m
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      POSTGRES_DB: pwint_${POS_ENV:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?}
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./docker/bootstrap.sql:/docker-entrypoint-initdb.d/01-bootstrap.sql:ro
+    networks: [data]
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["./migrate", "./migrations"]
+    environment:
+      DATABASE_URL: postgres://pwint_migrate:${MIGRATION_PASSWORD:?}@postgres:5432/pwint_${POS_ENV:?}?sslmode=disable
+    depends_on:
+      postgres: {condition: service_healthy}
+  grants:
+    <<: *limits
+    image: postgres:17-alpine
+    user: postgres
+    restart: "no"
+    networks: [data]
+    environment:
+      PGPASSWORD: ${MIGRATION_PASSWORD:?}
+    volumes: ["./docker/grants.sql:/grants.sql:ro"]
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-h", postgres, "-U", pwint_migrate, "-d", "pwint_${POS_ENV:?}", "-f", /grants.sql]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  backend:
+    <<: *app
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks: [data, web]
+    environment:
+      APP_ENV: ${POS_ENV:?}
+      HTTP_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://pwint_api:${RUNTIME_PASSWORD:?}@postgres:5432/pwint_${POS_ENV:?}?sslmode=disable
+      ALLOWED_ORIGINS: https://${PUBLIC_HOST:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:?}
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:?}
+    entrypoint: ["/bin/sh", "-ec", 'case "$$APP_ENV" in staging|production) exec ./api ;; *) exit 1 ;; esac']
+    depends_on:
+      grants: {condition: service_completed_successfully}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+  frontend:
+    <<: *limits
+    image: pwint-frontend:${RELEASE:?}
+    build: {context: ., dockerfile: docker/frontend.Dockerfile}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    networks: [web]
+    ports: ["127.0.0.1:${WEB_PORT:?}:8080"]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/index.html"]
+volumes:
+  data:
+networks:
+  data: {internal: true}
+  web: {}
