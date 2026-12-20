@@ -351,3 +351,7 @@ Phase 6 is 0f55178. The Phase 7 checkout was tested with freshly built images in
 ## 2026-12-20 • batch 5, Phase 8
 
 Monitoring tests and failure drills passed. See [operations](operations-runbook.md). No host installation or external notification. Continue only with Phase 9 regression certification this batch.
+
+## 2026-12-20 • batch 5, Phase 9
+
+Phase 8 is 5a0b1bd. Phase 9 completed local certification with 42 passing browser cases per mode. Read [test failures and verification](production-testing-report.md), [audit](production-readiness-audit.md), [progress](production-progress.md) and the original master plan before continuing. Review time synchronization on the target host. No live credentials, rollouts, notifications or owner acceptance performed. Stop pending continuation for Phases 10 and 11.

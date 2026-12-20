@@ -52,7 +52,9 @@ func TestLandedPricingIntegration(t *testing.T) {
 	for i, token := range []string{owner, staff} {
 		h := sha256.Sum256([]byte(token))
 		name := []string{"owner", "staff"}[i]
-		if _, e = conn.Exec(ctx, `INSERT INTO app.user_sessions(user_id,token_hash,expires_at) SELECT id,$1,now()+interval '1 hour' FROM app.users WHERE username=$2`, h[:], name); e != nil {
+		if _, e = conn.Exec(ctx, `INSERT INTO app.user_sessions(user_id,token_hash,created_at,expires_at)
+            SELECT id,$1,password_changed_at,password_changed_at+interval '1 hour'
+            FROM app.users WHERE username=$2`, h[:], name); e != nil {
 			t.Fatal(e)
 		}
 	}

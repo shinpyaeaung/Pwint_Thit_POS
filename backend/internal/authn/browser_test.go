@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -33,6 +34,14 @@ import (
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/suppliers"
 	"github.com/shinpyaeaung/Pwint_Thit_POS/backend/internal/testutil"
 )
+
+// A mailbox per synthetic address keeps parallel browser sign-ins independent.
+type browserMail struct{ codes sync.Map }
+
+func (m *browserMail) SendOTP(_ context.Context, address, code string) error {
+	m.codes.Store(address, code)
+	return nil
+}
 
 func TestBrowserIntegration(t *testing.T) {
 	t.Run("existing", func(t *testing.T) { runBrowserIntegration(t, false) })
@@ -91,7 +100,12 @@ func runBrowserIntegration(t *testing.T, accountSuite bool) {
 	if _, err = conn.Exec(ctx, "UPDATE app.users SET email='browser-owner@example.com' WHERE username='browser-owner'"); err != nil {
 		t.Fatal(err)
 	}
-	sender := &otpSender{}
+	if _, err = conn.Exec(ctx, `INSERT INTO app.users(username,display_name,password_hash,role_code,email)
+        SELECT 'mobile-'||engine,'Mobile Staff '||engine,$1,'STAFF_ADMIN','mobile-'||engine||'@example.com'
+        FROM unnest(ARRAY['chromium','webkit']) engine`, hash); err != nil {
+		t.Fatal(err)
+	}
+	sender := &browserMail{}
 	// Only the disposable browser-test server uses this in-memory mailbox.
 	mailbox := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Mailbox") != secret {
@@ -99,7 +113,16 @@ func runBrowserIntegration(t *testing.T, accountSuite bool) {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		_, _ = io.WriteString(w, sender.code())
+		address := r.URL.Query().Get("address")
+		if address == "" {
+			address = "browser-owner@example.com"
+		}
+		code, ok := sender.codes.LoadAndDelete(address)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, code.(string))
 	}))
 	defer mailbox.Close()
 	router := httpapi.New(q, slog.New(slog.NewJSONHandler(io.Discard, nil)), authz.New(q), authn.New(pool, authn.Options{LegacyPasswordLogin: true, EmailSender: sender, OTPHMACSecret: []byte(secret), AllowedOrigins: []string{origin}}))

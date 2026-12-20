@@ -129,3 +129,9 @@ D1 database regression and synthetic upgrade evidence satisfied for this phase. 
 ## Phase 8 • O2 remains P1
 
 Local monitoring and outage exercises passed. See [operations](operations-runbook.md) and [testing](production-testing-report.md). Require Linux service activation, independent remote backup verification, off-host uptime and heartbeat checks, retention review and confirmed escalation to approved responders before launch.
+
+## Phase 9 • regression review
+
+**QA1 • P2 • resolved in test scope.** Browser permissions coverage assumed one page. The finance and price tests relied on separate wall-clock readings to represent ordered transactions and valid sessions. The [testing record](production-testing-report.md) documents observed failures, deterministic ordering, added negative controls and passing repeats. No production date or authorization rules changed. Verify clock synchronization on staging and investigate any recurrence before release.
+
+**R1 • P1 • still open.** All four local targets passed after corrections. Candidate pipeline enforcement, actual staging acceptance, owner UAT and go-live approval remain pending. Local regression success does not close the external security or operational gates.

@@ -68,6 +68,8 @@ test('owner creates staff and grants then revokes access', async ({ page, browse
   await page.getByLabel('Initial password', { exact: true }).fill(testPassword)
   await page.getByRole('button', { name: 'Create Staff Admin' }).click()
   await expect(page.getByText('Staff account created.')).toBeVisible()
+  // The seeded staff list spans multiple pages. Find the exact new account.
+  await page.getByRole('searchbox', { name: 'Search users' }).fill(name)
   await expect(page.getByText(display, { exact: true }).first()).toBeVisible()
   await page.getByRole('button', { name: `Manage permissions for ${name}` }).click()
   const editor = page.getByRole('dialog', { name: `Permissions for ${name}` })

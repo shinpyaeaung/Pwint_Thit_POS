@@ -327,6 +327,24 @@ func TestManualStockAccountsIntegration(t *testing.T) {
 	if v := scalar("SELECT sum(amount_mmk)::text FROM app.account_entries WHERE account_id=$1", concurrentAccount); v != "75.0000" {
 		t.Fatal("archived account source reversal lost balance", v)
 	}
+	// Sequence synthetic actions after their committed dependencies. Independent
+	// wall-clock reads can move backwards when the container clock is corrected.
+	afterLedger := func(t *testing.T, person, cash, bank string) string {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			at := scalar(`SELECT CASE WHEN max(occurred_at) < now()
+				THEN to_char((max(occurred_at)+interval '1 microsecond') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+				ELSE '' END FROM app.account_entries WHERE creditor_id=$1 OR account_id IN ($2,$3)`, person, cash, bank)
+			if at != "" {
+				return at
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("database clock did not advance beyond committed ledger")
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
 	t.Run("unified_funding_and_third_party_payables", func(t *testing.T) {
 		creditor := call("POST", "/creditors", map[string]any{"request_id": next(), "name": "Mother", "contact": "Family"}, owner, 201)["id"].(string)
 		empty := call("POST", "/accounts", map[string]any{"request_id": next(), "name": "My Cash", "bank": "Cash", "reference": ""}, owner, 201)["id"].(string)
@@ -356,7 +374,8 @@ func TestManualStockAccountsIntegration(t *testing.T) {
 		if funded() != "75.0000" || cash() != "0.0000" {
 			t.Fatal("expense funding did not create separate debt")
 		}
-		repay := map[string]any{"request_id": next(), "account_id": empty, "amount_mmk": "30", "method": "CASH", "paid_at": scalar(`SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`), "reference": "Partial repayment", "notes": ""}
+		repaymentTime := func() string { return afterLedger(t, creditor, empty, empty) }
+		repay := map[string]any{"request_id": next(), "account_id": empty, "amount_mmk": "30", "method": "CASH", "paid_at": repaymentTime(), "reference": "Partial repayment", "notes": ""}
 		call("POST", "/creditors/"+creditor+"/repayments", repay, owner, 409)
 		deposit := post("EXTERNAL_DEPOSIT", "100", time.Now().Add(-time.Minute).Format(time.RFC3339Nano))
 		deposit["account_id"] = empty
@@ -386,7 +405,7 @@ func TestManualStockAccountsIntegration(t *testing.T) {
 		}
 		repay["request_id"] = next()
 		repay["amount_mmk"] = "5"
-		repay["paid_at"] = scalar(`SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`)
+		repay["paid_at"] = repaymentTime()
 		call("POST", "/creditors/"+creditor+"/repayments", repay, owner, 503)
 		if cash() != "10.0000" || funded() != "45.0000" {
 			t.Fatal("repayment audit rollback")
@@ -402,7 +421,13 @@ func TestManualStockAccountsIntegration(t *testing.T) {
 		call("POST", "/accounts/entries", deposit, owner, 201)
 		repay["request_id"] = next()
 		repay["amount_mmk"] = "45"
-		repay["paid_at"] = scalar(`SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`)
+		// A funded account cannot repay a liability before it existed.
+		repay["paid_at"] = scalar(`SELECT to_char((min(occurred_at)-interval '1 second') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') FROM app.account_entries WHERE creditor_id=$1`, creditor)
+		call("POST", "/creditors/"+creditor+"/repayments", repay, owner, 409)
+		if funded() != "45.0000" || cash() != "110.0000" {
+			t.Fatal("historical rejection changed balances", funded(), cash())
+		}
+		repay["paid_at"] = repaymentTime()
 		call("POST", "/creditors/"+creditor+"/repayments", repay, owner, 201)
 		if funded() != "0.0000" || cash() != "65.0000" {
 			t.Fatal("full repayment", funded(), cash())
@@ -439,9 +464,7 @@ func TestManualStockAccountsIntegration(t *testing.T) {
 		cashAccount := call("POST", "/accounts", map[string]any{"request_id": next(), "name": "Loan cash", "bank": "", "reference": "", "account_type": "CASH", "holder": "Owner", "opening_balance": "100"}, owner, 201)["id"].(string)
 		bankAccount := call("POST", "/accounts", map[string]any{"request_id": next(), "name": "Loan bank", "bank": "KBZ", "reference": "123", "account_type": "BANK", "holder": "Owner", "opening_balance": "100"}, owner, 201)["id"].(string)
 		person := call("POST", "/creditors", map[string]any{"request_id": next(), "name": "Loan partner", "contact": ""}, owner, 201)["id"].(string)
-		stamp := func() string {
-			return scalar("SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')")
-		}
+		stamp := func() string { return afterLedger(t, person, cashAccount, bankAccount) }
 		path := "/creditors/" + person + "/transactions"
 		payload := func(kind, amount string) map[string]any {
 			return map[string]any{"request_id": next(), "account_id": cashAccount, "kind": kind, "amount_mmk": amount, "occurred_at": stamp(), "description": "Personal transaction", "reference": "Receipt"}
@@ -541,6 +564,10 @@ func TestManualStockAccountsIntegration(t *testing.T) {
 			undoCollection := payload("REVERSAL", "0")
 			undoCollection["account_id"] = bankAccount
 			undoCollection["reverses_id"] = otherID
+			validTime := undoCollection["occurred_at"]
+			undoCollection["occurred_at"] = scalar(`SELECT to_char((occurred_at-interval '1 microsecond') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') FROM app.account_entries WHERE person_transaction_id=$1 AND account_id IS NOT NULL`, otherID)
+			call("POST", path, undoCollection, owner, 409)
+			undoCollection["occurred_at"] = validTime
 			call("POST", path, undoCollection, owner, 201)
 			before := scalar("SELECT count(*)::text FROM app.account_entries WHERE account_id=$1", cashAccount)
 			if _, e := conn.Exec(ctx, "CREATE TRIGGER test_fail BEFORE INSERT ON app.audit_logs FOR EACH ROW EXECUTE FUNCTION app.test_fail_audit()"); e != nil {

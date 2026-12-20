@@ -53,7 +53,9 @@ func TestDistributionIntegration(t *testing.T) {
 	for i, token := range []string{owner, staff} {
 		h := sha256.Sum256([]byte(token))
 		name := []string{"owner", "staff"}[i]
-		if _, e = conn.Exec(ctx, `INSERT INTO app.user_sessions(user_id,token_hash,expires_at) SELECT id,$1,now()+interval '1 hour' FROM app.users WHERE username=$2`, h[:], name); e != nil {
+		if _, e = conn.Exec(ctx, `INSERT INTO app.user_sessions(user_id,token_hash,created_at,expires_at)
+            SELECT id,$1,password_changed_at,password_changed_at+interval '1 hour'
+            FROM app.users WHERE username=$2`, h[:], name); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -101,6 +103,13 @@ func TestDistributionIntegration(t *testing.T) {
 	exec(`INSERT INTO app.product_units(product_id,unit_code,units_per_pack,retail_price_mmk,wholesale_price_mmk) VALUES($1,'BOTTLE',1,40000,35000);`, product)
 	exec(`UPDATE app.batches SET finalized_at=now(); UPDATE app.product_units SET retail_price_mmk=480000,wholesale_price_mmk=420000 WHERE unit_code='CARTON'`)
 	price := map[string]any{"product_id": product, "warehouse_id": warehouse, "unit_code": "BOTTLE", "version": "1", "retail_price_mmk": "45000", "wholesale_price_mmk": "41000"}
+	// The same staff token is unauthenticated before the password change
+	// and authenticated but unauthorized at the exact change boundary.
+	exec(`UPDATE app.user_sessions SET created_at=created_at-interval '1 microsecond'
+        WHERE user_id=(SELECT id FROM app.users WHERE username='staff')`)
+	call("PUT", "/pos/prices", price, staff, 401)
+	exec(`UPDATE app.user_sessions s SET created_at=u.password_changed_at FROM app.users u
+        WHERE u.id=s.user_id AND u.username='staff'`)
 	call("PUT", "/pos/prices", price, staff, 403)
 	call("PUT", "/pos/prices", price, owner, 204)
 	call("PUT", "/pos/prices", price, owner, 409)
