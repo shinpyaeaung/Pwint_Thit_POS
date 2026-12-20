@@ -10,7 +10,7 @@ Read the owner’s `~/Downloads/PWINT_THIT_POS_PRODUCTION_MASTER_PLAN.md` (SHA-2
 | 3 | Database and financial integrity | COMPLETE |
 | 4 | Reliability and failure recovery | COMPLETE |
 | 5 | Performance and load testing | COMPLETE |
-| 6 | Backup and disaster recovery | NOT STARTED |
+| 6 | Backup and disaster recovery | COMPLETE |
 | 7 | Production deployment | NOT STARTED |
 | 8 | Monitoring and observability | NOT STARTED |
 | 9 | Comprehensive testing | NOT STARTED |
@@ -45,3 +45,7 @@ Phase 4 started and finished 2026-12-20 on e1eae52 plus the changes in the Phase
 Phase 4 checkpoint `5214c51`. Phase 5 started and finished 2026-12-20 on that revision plus the changes in the commit titled `perf: defer inventory cost lookup and record Phase 5 load tests`. Changed database/queries/receiving.sql, generated backend/internal/database/receiving.sql.go, scripts/isolated/load.py, frontend/tests/{authentication,product-images}.spec.ts, this file, audit, [testing record](production-testing-report.md) and handoff. PASS generation, make check, integration, production browsers 40/40 and 5–50 client load tests with zero errors and 13 integrity checks. See testing record for proposed targets and limits. Sustained staging performance, access, secrets, disaster recovery and release gates remain open.
 
 **Batch 3 stopped after Phase 5.** Wait for continuation before Phase 6 backup and disaster recovery, followed by Phase 7 deployment configuration if unblocked. No release authorization.
+
+## Batch 4
+
+Phase 6 started and finished 2026-12-20 on 1e38344 plus this checkpoint. Files include .gitignore, scripts/ops/archive.sh, scripts/isolated/{restore,stack}.py, [backup guide](backup-and-disaster-recovery.md), audit, testing record, handoff and this file. Encrypted restore matched 82 tables and passed 13 checks. PASS make check, integration and production browsers 40/40. Owner approval of RPO/RTO, offsite storage and live operations outstanding. Next Phase 7 configuration.

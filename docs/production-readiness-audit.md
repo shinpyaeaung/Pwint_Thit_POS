@@ -117,3 +117,7 @@ D1 database regression and synthetic upgrade evidence satisfied for this phase. 
 **PERF1 • P2 • query change verified locally.** In database/queries/receiving.sql, broad inventory searches computed cost for every matching row before pagination. Projecting cost after pagination and permission checks reduced mean statement time from 6.922 to 3.905 ms. All five pages retained the expected quantities and costs. No index, price, accounting, permission or schema change. The 50-user p95 for this route was higher on the second run. Repeat under sustained staging traffic.
 
 **O1 • P1 • open for launch.** [Local workload evidence and proposed targets](production-testing-report.md) cover short synthetic bursts. The pool reached 10 active connections and monthly reporting was the most expensive measured SQL family. Confirm workload and capacity with the owner, measure sustained performance against representative history and verify offsite restoration before release. No infrastructure purchased.
+
+## Phase 6 • O1 remains P1 for launch
+
+[Rehearsal](backup-and-disaster-recovery.md) verified encrypted logical recovery including images, financial history and refusal of existing targets. Operator must approve loss and downtime budgets, activate protected storage and scheduling, verify independent retrieval and repeat with deployment roles. No live backups taken.

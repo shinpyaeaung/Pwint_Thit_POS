@@ -123,9 +123,10 @@ class Stack:
             if not crash and result != 0:
                 raise RuntimeError('API did not shut down gracefully')
 
-    def sql(self, statement):
+    def sql(self, statement, database="postgres"):
         cmd = ['docker', 'exec', '-i', self.db, 'psql', '-h', '127.0.0.1', '-U', 'postgres',
                '-XAtq', '-v', 'ON_ERROR_STOP=1']
+        cmd.extend(["-d", database])
         # Run only inside this process's new container. The password stays there.
         cmd[4:] = ['sh', '-c', 'PGPASSWORD="$POSTGRES_PASSWORD" exec "$@"', 'fixture', *cmd[4:]]
         result = sp.run(cmd, input=statement, capture_output=True, text=True, timeout=40)
@@ -158,10 +159,10 @@ class Stack:
             raise RuntimeError(f'{path} expected {status}, received {code}')
         return json.loads(body)
 
-    def verify(self):
+    def verify(self, database="postgres"):
         for name in ('verify-integrity.sql', 'verify-cost-layers.sql'):
             text = (ROOT / 'scripts' / name).read_text()
-            rows = self.sql(text).splitlines()
+            rows = self.sql(text, database).splitlines()
             if not rows or len(rows) != text.count('AS violations') or any(not r.endswith('|0') for r in rows):
                 raise RuntimeError('integrity failed: ' + name)
             print(name, len(rows), 'checks passed')

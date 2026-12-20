@@ -13,3 +13,6 @@ backend/bin/
 *.log
 
 .pnpm-store/
+*.age
+*.dump
+*.agekey

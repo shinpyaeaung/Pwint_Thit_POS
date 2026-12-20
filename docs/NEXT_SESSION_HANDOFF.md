@@ -339,3 +339,7 @@ Migration 55 and the recovery API were verified only in disposable databases. Se
 ## 2026-12-20 • batch 3, Phase 5
 
 Phase 4 is 5214c51. Phase 5 measured synthetic load and deferred inventory cost lookup until after pagination. See [testing record](production-testing-report.md), [progress](production-progress.md) and [audit](production-readiness-audit.md). All local gates passed. Capacity targets remain proposals. Preserve existing databases, account access and financial records. Release on hold. Stop here until continuation, then begin Phase 6 and follow with Phase 7 only if unblocked. Do not deploy.
+
+## 2026-12-20 • batch 4, Phase 6
+
+Encrypted restore rehearsal passed. See [backup guide](backup-and-disaster-recovery.md). No cron installation, offsite transfer or credential change. Continue only with Phase 7 configuration in this batch.
