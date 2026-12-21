@@ -375,3 +375,7 @@ Phase 11 acceptance checkpoint c156d15. All review phases are complete. The [fin
 ## 2026-12-21 • Cloudflare private staging audit
 
 Resume [Phase 0](cloudflare-staging-progress.md) at 9171cf0. Registry shows Z.com nameservers but authoritative answers and owner control remain unverified. Await redacted record inventory and confirmation of the separate VM and loopback design. No staging or account changes made. Production remains NO-GO.
+
+## 2026-12-21 • Cloudflare staging batch 1 complete
+
+[Progress](cloudflare-staging-progress.md) supersedes the initial block. Parent delegation a1/a2/a3 and child NS a1/a3/a4 confirmed independently. All four served the same SOA. Owner approved local isolation. Phase 1 passed on a separate Colima VM with synthetic data and a local HTTPS OTP sink. [Results](cloudflare-staging-test-report.md) and [runbook](cloudflare-staging-runbook.md). Lab stopped, original colima context restored and shop healthy. No DNS or public route changes. Wait for “continue next phase” before Phase 2. Production NO-GO remains.
