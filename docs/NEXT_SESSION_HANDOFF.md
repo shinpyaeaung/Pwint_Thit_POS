@@ -359,3 +359,11 @@ Phase 8 is 5a0b1bd. Phase 9 completed local certification with 42 passing browse
 ## 2026-12-20 • batch 6, Phase 10
 
 [Release preparation](release-management.md) passed local checks. No hosted run, release upload or deployment. Check Docker disk space before building. Keep production on hold. Phase 11 requires actual owner acceptance.
+
+## 2026-12-21 • batch 6, Phase 11 blocked
+
+Resume [owner UAT](production-launch-checklist.md) on source 354dcda. [Rehearsal evidence](production-testing-report.md#phase-11-rehearsal) uses synthetic records only. No owner feedback or sign-off received. Collect actual results, address confirmed issues with regressions and record explicit financial and operational acceptance before Phase 12. Do not use the existing shop stack for exercises. Colima had 699 MiB free on its Docker filesystem, so the isolated database used tmpfs. Check space before further builds. No deployment authorized.
+
+## 2026-12-21 • Phase 11 accepted
+
+Owner confirmed UAT was all okay and requested Phase 12. The earlier block is superseded. No defects reported. See the Phase 11 decision in the testing report. Production remains on hold.

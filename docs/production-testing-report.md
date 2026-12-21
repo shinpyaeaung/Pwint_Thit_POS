@@ -151,3 +151,41 @@ Reviewed e112c9d plus local workflow, image and guard changes. Test images used 
 * Trivy 0.69.3 flagged 16 HIGH package findings in the old backend runtime and 41 HIGH plus 6 CRITICAL in the earlier Nginx runtime. No Go binary findings at those levels. The default package mirror timed out. Pinned patched packages from the signed Alpine 3.23 main repository on the reachable official mirror. Both images now share a minimal base. Nginx runs unprivileged with temporary files under /tmp. PASS bash scripts/ci/package.sh 19:55–19:56 on ARM64 with legacy Docker builder and advisory data dated 20 December. Both saved images had zero HIGH/CRITICAL results at the same threshold and passed checksum verification. No exclusion list. This scan does not certify the database image, other architectures, lower severities or the host.
 * PASS python3 -B scripts/isolated/deployment.py 19:56:16–19:56:55 with LAB_RELEASE selecting those two images. Both modes verified non-root Nginx/API, health, DB denials, posted invoice, restart and replay. PASS python3 -B scripts/isolated/restore.py 19:56:55–19:57:10 with 82 table comparisons, 13 diagnostics, recovery 3.06 s including checks.
 * Initial gate test showed Bash 3.2 could continue past a failed standalone double-bracket expression under errexit. Added explicit exits to the shell guards including archive validation. PASS bash scripts/ci/test-gates.sh with wrong branch, event, commit, recipient and tampering rejected, encrypted round trip and stale/missing approval comparisons. Hosted review and branch controls were not exercised. No dispatch, release upload, real environment secrets or deployment.
+
+## Phase 11 rehearsal
+
+21 December 2026 • Batch 6 • v1.2.0 • clean main `354dcdaf2b6da4acf5ad0d7e104a0c16312f0dc8`. **At rehearsal time, owner UAT was blocked.** [U01–U13](production-launch-checklist.md) were pending human execution, feedback and explicit financial and operational decisions. No accepted UAT defects recorded.
+
+Local Mac, compiled Vite preview, Go API, synthetic fixtures, mock login delivery and isolated PostgreSQL 17. Colima was stopped. Starting it also brought up the existing shop containers. No test targeted them. Docker storage had 699 MiB free. To reproduce the rehearsal from the repository root, use scripts/ci/verify.sh with a temporary copy of scripts/ci/compose.yaml containing `tmpfs: ["/var/lib/postgresql/data:size=512m"]` under services.postgres. Point the verifier's COMPOSE_FILE at that copy and retain the repository working directory. Keep its random project, loopback port, explicit test URL and cleanup. The RAM database is disposable and cannot demonstrate durability across restarts.
+
+### Observations from synthetic exercises
+
+These checks sample the human checklist. Separate fixtures have different opening figures. See frontend/tests/*.spec.ts and backend integration tests.
+
+| IDs | Expected behavior | Observed in rehearsal |
+|---|---|---|
+| U01 | Staff see only granted access | authentication and mobile-otp verified restricted routes, grant/revoke and mobile OTP reload. |
+| U02–03 | Preserve packaging, generated IDs, historical rates and separate debts | products, purchases, purchase-workflow and supplier-payments exercised the workspace. Transport retained 30,000 MMK due after 20,000 paid on 50,000 and supplier settlement. TestPurchasingIntegration also ran. |
+| U04–05 | Receipt and reservations reconcile | shipments showed 55 received, 5 missing and 50 sellable. Review showed 120,800.2468 MMK and 2,416.004936 per unit. Reserving 12 left three cartons plus two bottles. History showed receipt and reservation. Damage history included quarantine and missing. |
+| U06 | Preserve batch and add transfer costs at destination | warehouse-transfers matched batch IDs, six units at 110 and source cost 100. TestTransferCostLayersIntegration covered FIFO layers. |
+| U07–08 | Deduct base units once and exclude costs from print | shipments checked a 52,000 MMK mixed invoice and 13-unit decrease. Separate print preview inspected visually showed 41,000 due, 50,000 tendered and 9,000 change without internal costs. Physical output and actual devices pending. |
+| U09–10 | Apply credit collections and link returns | shipments required credit selection for 300,000 against 500,000. Collection cleared the partial status. Return history and exchange linkage exercised. manual-accounts posted an approved one-piece refund. |
+| U11 | Recover the same sale after interrupted responses | manual-accounts truncated a successful response then reset the retry connection. After reload, status opened the original invoice with 22 available and account balance 1,300 MMK. |
+| U12–13 | Preserve expense reversals and reconcile balances and reports | shipments showed 1,500.1234 reversed and compared dashboard net profit with the report. manual-accounts verified a balance correction to 1,110 after reload. TestFinanceIntegration and TestReportsIntegration ran. The owner's separate 150 MMK example remains pending. |
+
+### Command results
+
+13:00:49–13:03:30 Myanmar time, 21 December 2026. Expected zero exit status for each command and cleanup of the temporary project. All passed and Compose removed the test container and network.
+
+| Command | Result |
+|---|---|
+| `make check` | PASS including 13 frontend tests, build, lint and Go checks |
+| `make test-integration` | PASS. Two browser subtests skipped here by design and run in the next target. |
+| `make test-e2e-production` | PASS 38 general and 4 account cases across Chromium and WebKit |
+| `python3 -B scripts/ops/test_monitor.py` | PASS 3 tests |
+| `make test-e2e` | SKIPPED. Used the compiled client for this rehearsal. |
+| Owner session, actual printer and device checks | BLOCKED pending participation. No live OTP, hosted CI, staging deployment or production action attempted. |
+
+### Phase 11 decision
+
+On 21 December 2026 the owner confirmed UAT was all okay and requested Phase 12. This accepts the financial and operational workflows overall. No defects were reported. No per-case observations, physical printer details or exact owner build were provided. The rehearsal above identifies the locally tested source. Repeat affected checks against the staged artifact. No production authorization.

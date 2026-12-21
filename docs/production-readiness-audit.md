@@ -141,3 +141,9 @@ Local monitoring and outage exercises passed. See [operations](operations-runboo
 **CI1 • P1 • corrected locally.** Application container findings and shell guard portability addressed. See [scan and failure evidence](production-testing-report.md). Repeat on the approved architecture, review third-party database and host images and confirm storage capacity. Do not promote local rehearsal tags.
 
 **R1 • P1 • open for launch.** Reviewed workflow, read-only permissions, isolated checks, encrypted packaging and explicit review comparisons are prepared. Follow [release management](release-management.md) to configure protected environments and required checks, verify a real failed gate and collect independent review and UAT evidence. No hosted execution or admin changes.
+
+## Phase 11 • 21 December 2026
+
+**R1 • P1 • open.** The [acceptance checklist](production-launch-checklist.md) separates local regression evidence from human results. No owner observations or financial and operational acceptance recorded. The owner and staff should exercise U01–U13 in isolation, report defects and confirm the tested revision. Recheck against the reviewed staging artifact before release. Keep Phase 12 on hold until acceptance.
+
+**Update later on 21 December.** Owner accepted overall UAT and requested Phase 12. This resolves the business acceptance prerequisite. R1 remains open for hosted enforcement, artifact verification, staging and release authorization.
