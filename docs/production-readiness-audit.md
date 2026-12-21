@@ -1,5 +1,36 @@
 # Pwint Thit POS v1.2.0 • production audit
 
+## Phase 12 • Final production review • 21 December 2026
+
+**NO-GO for real transactions.** Owner UAT is accepted. The local application can recover a checkout and restore synthetic records, but the release process cannot yet demonstrate enforced reviews, a verified staging artifact or production recovery. No production deployment is authorized.
+
+Reviewed main `c156d15a663723a14827d8a8956d21740c564850` (v1.2.0). This is a source candidate only. No approved sealed image pair or target host was supplied. The decision supersedes earlier phase snapshots. See [final verification](production-testing-report.md#phase-12-final-verification) and the [launch checklist](production-launch-checklist.md).
+
+### Evidence and changes
+
+* The React/Vite client reaches Go/Gin through Nginx. PostgreSQL 17 stores stock, financial ledgers, sessions and product images. The deployment configuration separates the API and migration roles. See compose.production.yaml, docker/grants.sql and backend/internal/httpapi/router.go. Browser verification used a local Vite proxy.
+* Phases 0–4 established the baseline, corrected log handling and input validation, restricted deployed login to OTP, validated immutable movement and financial records and added interrupted checkout recovery. Phase 5 limited inventory cost calculations to the returned page. Since 1e38344 only tests and test configuration changed under backend, database and frontend. No later migration or change to accounting, pricing or FIFO logic was found.
+* Phases 6–10 added backup, deployment, monitoring and release checks. Relative to e112c9d the container runtime, packaging, verification and archive scripts changed. Phase 10 retested those images locally after patching packages. The Phase 10 tags identify rehearsal builds and cannot establish the final artifact's identity. Since 354dcda the changes are documentation only.
+* Phase 11 recorded owner acceptance without individual printer, device or build evidence. Phase 12 repeated source tests, fault recovery and restore. Checkout replay, competing cashiers, actual batch costs, dated ledger behavior and restore checks support local correctness. No live records were reconciled.
+* The Phase 12 short test recorded zero errors in 3,240 calls, with mixed p95 of 26.1, 49.0, 76.4 and 222.3 ms at 5, 10, 25 and 50 clients. Trial **4 vCPU, 8 GiB RAM, 80 GiB SSD** for a small single-host setup. Confirm through sustained staging traffic, real history size, image growth and backup capacity before purchase. Proposed targets and hardware limits are in the [testing report](production-testing-report.md).
+
+### Decision register
+
+No confirmed P0 in the reviewed scope. Q1–Q4, D1, RCV1, PERF1, QA1 and CI1 have local evidence for their original corrections. The following launch risks remain.
+
+| ID | Severity | Evidence and owner action before release |
+|---|---|---|
+| S1, QA2 | P1 | One new staff session failed in the development browser run. Engineering must investigate session ordering and demonstrate repeatable access on staging. Security and the owner must verify each operator, integration, sender, OTP recovery, edge limits and session revocation under [access controls](security-hardening.md). |
+| S2 | P1 | Local source scans passed. Security must review repository history and artifact exposure privately, verify dedicated credentials and scan final application images, database image and host. |
+| O1 | P1 | Encrypted recovery matched 82 tables locally. Owner must agree load and recovery targets. Operations must demonstrate sustained performance, scheduled offsite backups, independent retrieval and [role-aware recovery](backup-and-disaster-recovery.md). |
+| O2 | P1 | Operations must verify private networking, HTTPS, firewall, clock, grants, Linux service activation and [off-host alerts](operations-runbook.md) with named responders. |
+| R1 | P1 | GitHub returned no configured environments or listed runs and reported main unprotected. Repository administrator must enforce required checks and independent reviews. Release engineering must attest the exact artifact, rehearse migration and rollback and collect staging evidence. Owner retains deployment authority. |
+| M1 | P2 | Confirm real printer, mobile devices and intended scope on staging. Assistant content remains illustrative. General attachments and stock-taking have no complete workflow verified in this review. Escalate any mandatory gap before launch. |
+
+### Reopening the decision
+
+After separate authorization, follow [release management](release-management.md) and the [deployment guide](production-deployment-guide.md). Verify the sealed digest, restore a protected backup on private staging, drain old writers, apply migrations through 55, refresh grants and verify 13 integrity checks. Exercise OTP, sale, payment, inventory and report reconciliation. Test rollback with compatible previous images or a separate restored cluster and reconcile intervening writes. Keep ingress closed on failure. Repeat affected tests after changes. Close P1 findings with dated evidence, obtain a fresh decision, then request explicit deployment approval.
+
 ## Phase 0 • 20 December 2026
 
 **Hold release.** Local workflow tests can establish a regression baseline. They cannot establish operational recovery, load capacity or owner acceptance. No production or business-data changes in this audit.

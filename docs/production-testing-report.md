@@ -189,3 +189,31 @@ These checks sample the human checklist. Separate fixtures have different openin
 ### Phase 11 decision
 
 On 21 December 2026 the owner confirmed UAT was all okay and requested Phase 12. This accepts the financial and operational workflows overall. No defects were reported. No per-case observations, physical printer details or exact owner build were provided. The rehearsal above identifies the locally tested source. Repeat affected checks against the staged artifact. No production authorization.
+
+## Phase 12 final verification
+
+21 December 2026, Myanmar time. Reviewed clean main `c156d15a663723a14827d8a8956d21740c564850`, v1.2.0. Documentation is the only change since 354dcda. Tests used the Phase 11 isolated verifier procedure on macOS with Colima and PostgreSQL 17. Both Vite modes used real Go and PostgreSQL with synthetic data and a mock mailbox. Recovery and restore used separate disposable disk-backed containers. Expected successful commands, exact reconciliations and rejection of invalid operations.
+
+| Time | Command or inspection | Actual result |
+|---|---|---|
+| 13:05 | `make check`, `make test-integration` | PASS race suite, vet, lint, 13 frontend tests, build and database workflows. Browser subtests skipped by design in integration and run separately. |
+| 13:05 | `bash scripts/ci/test-gates.sh` | First attempt exited 127, age tools absent. Installed the workflow's age and age-keygen v1.3.1 in a temporary bin directory. PASS invalid inputs, tamper rejection, encryption round trip and approval comparisons. |
+| 13:05 | `pnpm --dir frontend audit --audit-level high`, backend `go mod verify` and `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` | PASS modules verified, no vulnerabilities reported by either scan. |
+| 13:05–13:07 | `make test-e2e` | FAIL 37/38 general, 4/4 account cases. QA2 below. The verifier stopped before compiled preview. Restarted the remaining checks separately on fresh isolated PostgreSQL. |
+| 13:06:01–13:06:22 | `python3 -B scripts/isolated/recovery.py` | PASS API kill, lost database, 12 s deadline rollback, recovery serialization, restart, replay, two cashiers competing for seven units, exact receipts and all 13 integrity checks. |
+| 13:06:22–13:06:42 | `python3 -B scripts/isolated/restore.py` | PASS 82 table comparisons, 13 checks, 3.98 s recovery including verification and rejection of corrupt input and existing target. See [recovery record](backup-and-disaster-recovery.md). |
+| 13:06 | Read-only GitHub branch, workflow, run and environment queries | HOLD. Active workflow, no listed runs, main reported unprotected and no environments configured. No dispatch or settings changes. |
+| 13:07–13:10 | `make test-e2e-production`, `python3 -B scripts/ops/test_monitor.py` | PASS 38/38 general and 4/4 account cases in compiled preview including supplier staff access. PASS three monitor tests. |
+| 13:08–13:09 | Backend `go test -race -count=5 -run "^Test(Authentication\|Permissions\|Distribution)Integration$" ./internal/authn ./internal/authz ./internal/pos` | PASS five repetitions in all three packages using a separate disposable PostgreSQL project. |
+| 13:10:07–13:12:31 | `make test-e2e` full unchanged rerun | PASS 38 general and 4 account tests. Original failure retained above. |
+| 13:12:33–13:12:48 | `python3 -B scripts/isolated/load.py` | PASS Phase 5 profile after browser cleanup. At 5/10/25/50 clients the runs lasted 0.38/0.66/1.50/4.02 s, 469.6/544.1/598.8/447.8 requests/s, mixed p95 26.1/49.0/76.4/222.3 ms. Zero errors in 3,240 measured calls. 371 synthetic sales, 14,840,000 MMK receipts, 9,637 remaining units and all 13 checks reconciled. |
+
+### QA2 • new staff session • open
+
+The first Chromium run reached frontend/tests/suppliers.spec.ts at the restricted staff sign-in. The Playwright trace showed a successful login response followed by two 401 responses from /auth/me with a cookie present. The browser returned to login. This is distinct from a supplier permission denial. The test uses the compatibility login in frontend/tests/session.ts. No bypass, retry configuration, timeout increase or assertion change was made. The supplier scenario subsequently passed in both modes.
+
+database/queries/authentication.sql stamps sessions with clock_timestamp(). database/queries/authorization.sql checks creation against password change as well as expiry, revocation and active status. Timing is one possible explanation. A separate disposable PostgreSQL probe sampled clock_timestamp() 2,000 times with pg_sleep(0.01) and found no backwards steps. It did not observe the failed request. The original cause remains unresolved. On authorized staging reproduce immediate staff creation and login via OTP, observe sanitized session validity and clock ordering, verify revocation and repeat after restart. Never log cookies or OTPs.
+
+### Limits
+
+No fresh release packaging or container scans on the 98% full Docker disk. No promotion of the Phase 10 images. Reuse the Phase 10 local deployment evidence only for unchanged configuration. Target image testing, hosted gates, live OTP, real devices, migration of authorized representative data, offsite delivery, sustained load and external monitoring remain pending. See the [decision register](production-readiness-audit.md).

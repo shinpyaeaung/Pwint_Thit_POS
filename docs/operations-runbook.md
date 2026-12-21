@@ -42,3 +42,9 @@ Proposed escalation — cashier pauses affected operations, contacts the duty en
 ## Maintenance and privacy
 
 Restrict journal and Docker logs to authorized operators. Compose local logs rotate at 10 MB with three files per service. Configure a bounded persistent journal with a proposed 14-day cap and 256 MB budget on dedicated hosts. Rotate host Nginx errors daily with seven compressed copies. Confirm actual retention and access weekly, including provider logs. Never forward raw logs to chat or tickets. Preserve required business audit records separately. Review capacity, certificate renewal, image patches and alert routing weekly. Rehearse recovery and notification monthly and after configuration changes. During planned work approve a bounded maintenance window, retain probes, drain writers, verify backup, smoke-test and restore alert routing. Follow the [recovery guide](backup-and-disaster-recovery.md) for suspected corruption.
+
+## Phase 12 handover • 21 December 2026
+
+**O2 remains open.** Assign a primary and backup responder before activation. Record private contact details outside Git. Demonstrate an alert and recovery notification reaching an independent destination for an unavailable service, stale backup and low disk. Check time synchronization on the host and database before staff enrollment and after VM restart. Escalate successful login followed by HTTP 401 with sanitized timestamps and request IDs. Preserve revocation controls.
+
+Local Docker storage had only 699 MiB available during review. Browser tests used temporary memory-backed storage. Use a builder with adequate space for images, scan databases, archives and rollback copies. Do not prune business volumes. A passing local monitor suite cannot establish off-host delivery or responder coverage.

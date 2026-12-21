@@ -46,7 +46,12 @@ Tick only after a person has exercised the row. For each ID record actual result
 
 Report failures by ID with expected and observed behavior. Reproduce on synthetic data, fix confirmed defects with regression coverage, then repeat affected checks on the new revision. Keep identities and sensitive evidence outside Git. Record a sanitized acceptance reference here and in the testing report.
 
-## Phase 12 gates still to verify
+## Phase 12 decision • NO-GO • 21 December 2026
+
+- [x] Record [owner UAT acceptance](production-testing-report.md#phase-11-decision) and the [final readiness decision](production-readiness-audit.md).
+- [x] Review source c156d15, check dependencies and exercise local recovery and encrypted restore.
+
+### Gates to reopen before launch
 
 - [ ] Resolve all P0/P1 findings and review outstanding risks.
 - [ ] Identify the exact candidate and digest. Repeat critical builds, security, browser, concurrency, ledger, stock and rollback checks.
@@ -54,4 +59,4 @@ Report failures by ID with expected and observed behavior. Reproduce on syntheti
 - [ ] Confirm backup schedule, retention, restore and recovery objectives on the target.
 - [ ] Verify agreed load targets, monitoring, external alerts and on-call response.
 - [ ] Verify hosted release controls, staging migration, smoke tests and rollback on matching artifacts.
-- [ ] Attach owner UAT evidence and issue the final readiness decision. Require separate explicit go-live approval before deployment.
+- [ ] Reconfirm acceptance against the staged version, obtain a new GO decision and secure separate explicit go-live approval.

@@ -55,3 +55,11 @@ If startup, smoke tests or reconciliation fail, block ingress and run `pwint_com
 ## Reproduce local verification
 
 Build the two Dockerfiles with tags pwint-lab-backend:phase7 and pwint-lab-frontend:phase7. Run `python3 -B scripts/isolated/deployment.py` with Docker, Compose, Python, shasum and age on PATH. It uses random project names, ports and credentials, fake provider settings, the standard synthetic fixture and separate fresh volumes. It removes only the generated projects and tags. See the [testing record](production-testing-report.md) for measured scope. No live DNS, email, certificate, firewall, offsite transfer or public deployment was performed.
+
+## Final review • 21 December 2026
+
+**NO-GO for production.** The source reviewed was c156d15. No approved artifact or infrastructure is attached. The Docker build commands above illustrate isolated builder verification. For promotion use the [release workflow](release-management.md) once, verify its commit and encrypted digest, then use those same reviewed images on staging and production. Do not rebuild between reviews or substitute a Phase 10 rehearsal tag.
+
+1. Repository administrator enables required checks and independent environment reviews. Prove failure blocks promotion. Release engineer verifies the sealed artifact, architecture, image scans and rollback inventory.
+2. With separate approval, operations prepares private staging and rehearses recovery before migration. Verify migration checksums through 55, grants, clock behavior, OTP, inventory and ledger reconciliation, smoke tests, alerts and rollback. Carry the owner acceptance record forward only after reviewing differences.
+3. Keep traffic closed on any failure. Review [remaining gates](production-launch-checklist.md) with the owner. A new readiness decision and explicit deployment authorization are required.

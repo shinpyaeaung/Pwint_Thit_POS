@@ -45,3 +45,9 @@ These timings exclude infrastructure, remote transfer, key retrieval, investigat
 ### Phase 7 role-separated recovery
 
 For the [deployment stack](production-deployment-guide.md), set DB_OWNER=pwint_migrate, the login that assumes pwint_owner. Bootstrap the same roles in a clean recovery cluster first. The helper assigns ownership and connection permissions on the new database. Reapply docker/grants.sql as pwint_migrate in the recovered database before testing as pwint_api. This path passed a second synthetic restore with a posted invoice and no restored sessions. Live recovery remains unverified.
+
+## Phase 12 recovery decision • 21 December 2026
+
+At c156d15, `python3 -B scripts/isolated/restore.py` created a 53,830,971-byte encrypted synthetic backup in 2.97 s. Restore took 2.33 s, 3.98 s including verification. All 82 table comparisons and 13 integrity checks passed. The fixture verified 55 migrations, 51 users, 100 invoices, 100 image hashes, 9,908 available units and 4,000,000 MMK in linked account entries. Restored sessions and OTP challenges were empty. Corruption and existing-target tests passed.
+
+**O1 remains open.** The local drill used a disposable bootstrap environment. Before launch the owner must approve recovery objectives and the operator must demonstrate scheduled encrypted delivery, independent retrieval and key access, role-separated restoration, reconciliation, retention and alerting on approved infrastructure. Measure actual data age and total incident-to-reopen time. No production archive was created or transferred.
