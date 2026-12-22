@@ -1,4 +1,4 @@
-# Phase 1 only. The private mail sink must never be used on a published route.
+# Offline staging only. The private mail sink must never be used on a published route.
 services:
   backend:
     networks: !override [data, app, mail]
@@ -9,7 +9,29 @@ services:
     depends_on:
       mailbox: {condition: service_started}
   frontend:
-    networks: !override [app, web]
+    networks: !override [app, entrance]
+    ports: !reset []
+  gateway:
+    image: pwint-frontend:${RELEASE:?}
+    user: "${SINK_UID:?}:20"
+    command: [nginx, -e, stderr, -p, /tmp/, -c, /gate/nginx.conf, -g, "daemon off;"]
+    networks: [entrance, web]
+    ports: ["127.0.0.1:18443:8443"]
+    depends_on:
+      frontend: {condition: service_healthy}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    mem_limit: 160m
+    cpus: 1
+    volumes: ["./gateway:/gate:ro"]
+    logging: {driver: none}
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /gate/users && kill -0 $$(cat /tmp/nginx.pid)"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
   mailbox:
     image: node:24-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1
     command: ["node", "/sink.cjs"]
@@ -26,5 +48,6 @@ services:
       - ./mailbox.key:/mailbox.key:ro
     logging: {driver: none}
 networks:
+  entrance: {internal: true}
   app: {internal: true}
   mail: {internal: true}

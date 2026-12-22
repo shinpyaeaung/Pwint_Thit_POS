@@ -33,19 +33,19 @@ def check():
     require((LAB/'local.env').stat().st_mode & 0o077 == 0, 'Unsafe settings permissions')
     cfg = json.loads(compose('config','--format','json'))
     services = cfg['services']
-    require(cfg['name']==PROJECT and set(services)=={'postgres','migrate','grants','backend','frontend','mailbox'},'Unexpected project')
+    require(cfg['name']==PROJECT and set(services)=={'postgres','migrate','grants','backend','frontend','mailbox','gateway'},'Unexpected project')
     for group in ['networks','volumes']:
         for key,item in cfg[group].items():
             require(not item.get('external') and item['name']==PROJECT+'_'+key,'Shared resource')
     require(set(cfg['volumes'])=={'data'}, 'Unexpected volume')
-    for key in ['data','app','mail']:
+    for key in ['data','app','mail','entrance']:
         require(cfg['networks'][key]['internal'], 'Expected internal network')
     for name,service in services.items():
         require(not service.get('container_name') and not service.get('network_mode'), 'Unexpected override')
         ports = service.get('ports',[])
-        if name=='frontend':
+        if name=='gateway':
             require(len(ports)==1 and ports[0]['host_ip']=='127.0.0.1' and
-                    str(ports[0]['published'])=='18088' and ports[0]['target']==8080,'Wrong binding')
+                    str(ports[0]['published'])=='18443' and ports[0]['target']==8443,'Wrong binding')
         else:
             require(not ports,'Unexpected publication')
         for mount in service.get('volumes',[]):
@@ -60,6 +60,13 @@ def check():
         if name in ('migrate','backend'):
             url = urlsplit(service['environment']['DATABASE_URL'])
             require((url.hostname,url.port,url.path)==('postgres',5432,'/pwint_staging'),'Wrong DB')
+    gate=services['gateway']
+    require(set(gate['networks'])=={'entrance','web'} and
+            set(services['frontend']['networks'])=={'app','entrance'} and
+            gate['image']==services['frontend']['image'] and gate['read_only'] and
+            gate['volumes'][0]['target']=='/gate', 'Unexpected gateway')
+    require((LAB/'shared/gateway/nginx.conf').read_bytes()==
+            (ROOT/'scripts/staging/gateway.conf').read_bytes(), 'Unexpected gateway configuration')
     env=services['backend']['environment']
     require(env['APP_ENV']=='staging' and env['ALLOWED_ORIGINS']=='https://'+HOST and
             env['RESEND_BASE_URL']=='https://mailbox:8443' and
@@ -71,6 +78,11 @@ if __name__=='__main__':
     actions={'start':['up','-d','--no-build','--pull','never','--wait','--wait-timeout','120'],
              'status':['ps','-a'], 'stop':['stop'], 'check':[]}
     require(len(sys.argv)==2 and sys.argv[1] in actions,'Expected check, start, status or stop')
+    if sys.argv[1]=='stop':
+        require(sp.check_output(['docker','info','--format','{{.Name}}'],env=ENV,text=True).strip()==CONTEXT,
+                'Wrong Docker engine')
+        print(compose('stop'))
+        sys.exit(0)
     check()
     print('PASS staging engine, project, mounts, network, binding, DB, images and mock',flush=True)
     if actions[sys.argv[1]]:

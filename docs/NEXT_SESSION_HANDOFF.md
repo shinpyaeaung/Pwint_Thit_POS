@@ -379,3 +379,31 @@ Resume [Phase 0](cloudflare-staging-progress.md) at 9171cf0. Registry shows Z.co
 ## 2026-12-21 • Cloudflare staging batch 1 complete
 
 [Progress](cloudflare-staging-progress.md) supersedes the initial block. Parent delegation a1/a2/a3 and child NS a1/a3/a4 confirmed independently. All four served the same SOA. Owner approved local isolation. Phase 1 passed on a separate Colima VM with synthetic data and a local HTTPS OTP sink. [Results](cloudflare-staging-test-report.md) and [runbook](cloudflare-staging-runbook.md). Lab stopped, original colima context restored and shop healthy. No DNS or public route changes. Wait for “continue next phase” before Phase 2. Production NO-GO remains.
+
+## 2026-12-21 • Phase 2 waiting for Cloudflare sign-in
+
+Resume [staging Phase 2](cloudflare-staging-progress.md) at 4251bac after the owner signs in to Cloudflare. Z.com dashboard and direct DNS checks confirmed the parent/child mismatch. Private rollback snapshot saved. No DNS, account or staging changes. Verify Free eligibility, pause at payment prompts and obtain separate approval before any cutover or persistent Access grant. No tunnel work yet.
+
+### Phase 2 • sign-in confirmed, onboarding approval pending
+
+Safari showed a signed-in account with no domains listed. Automatic approval review blocked Zero Trust Get started. Resume only after explicit owner approval for Free onboarding and pending zone setup. Keep payment, DNS edits, delegation, Access grants and tunnel publication separate. See [progress](cloudflare-staging-progress.md).
+
+### Phase 2 • Free website added, Zero Trust billing block
+
+Owner authorized Free onboarding only. Domain now listed, scan empty as expected. Automatic approval review blocked Continue to activation. Zero Trust required billing details and overage authorization before the team-name step. No payment details entered or activation submitted. Resume [Phase 2](cloudflare-staging-progress.md) after owner direction. Keep DNS, staging and publication on hold. Do not repeat domain creation.
+
+### 21 December • payment declined, alternative awaiting approval
+
+Use the revised Downloads master plan and [current stop](cloudflare-staging-progress.md). No Zero Trust enrollment, card details or purchases. The locally managed tunnel and Nginx alternative passed a mock-only test. Owner design approval is required before resuming Phase 2. Preserve independent POS OTP and keep the existing staging VM stopped. No public route or Phase 3 work. Cloudflare activation, DNS changes and publication require separate approvals.
+
+### 22 December 2026 • Phase 2 blocked on separate DNS approval
+
+Supersedes earlier staging notes. Design and activation instructions review approved. [Progress](cloudflare-staging-progress.md) and [test evidence](cloudflare-staging-test-report.md) record the assigned Cloudflare pair, unchanged delegation and passed local HTTPS gateway, OTP and regression checks. Staging VM stopped, tester file disabled, volumes retained, shop healthy. Follow the updated Downloads plan and [runbook](cloudflare-staging-runbook.md). Reconfirm source inventory and DS before owner-approved delegation at Z.com. No Phase 3 until Phase 2 passes. No provisioning, public routing, real mail or paid enrollment authorized. Keep the mock offline. Commit and push only after phase completion.
+
+### 22 December • approved registrar change saved and propagated
+
+This supersedes the earlier request for cutover approval. Z.com retained registration and saved exactly bryce.ns.cloudflare.com and laura.ns.cloudflare.com. All four registry authorities and three sampled public resolvers agree. No custom records needed migration. Keep old zone and private rollback records. Do not repeat the cutover. See the [Phase 2 results](cloudflare-staging-test-report.md) and [current stop](cloudflare-staging-progress.md). After Safari is available, confirm the signed-in Free zone is Active and retry direct DNS to bryce. Keep the staging VM offline and wait for separate provisioning and publication approvals. Batch 2 remains open with zero phases counted. Commit and push only once the Phase 2 gate passes.
+
+### 22 December 2026 • Phase 2 complete • batch 2 paused for approval
+
+The signed-in Domains table confirmed Active on Free. The registry, three public resolvers and laura agreed. Direct bryce queries still failed from the Mac. See [test evidence](cloudflare-staging-test-report.md) and repeat that check from another network before publication. No repeat registrar change. No shop or database work. Keep the offline mail fixture private. Only Phase 3 remains in this batch. Wait for specific approval to verify no-card eligibility and provision a locally managed named tunnel. Keep credentials outside Git. No DNS route, public canary or application publication without separate permission. Stop after Phase 3 or any blocker.
