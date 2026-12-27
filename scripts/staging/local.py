@@ -45,7 +45,7 @@ def check():
         ports = service.get('ports',[])
         if name=='gateway':
             require(len(ports)==1 and ports[0]['host_ip']=='127.0.0.1' and
-                    str(ports[0]['published'])=='18443' and ports[0]['target']==8443,'Wrong binding')
+                    str(ports[0]['published'])=='18088' and ports[0]['target']==8443,'Wrong binding')
         else:
             require(not ports,'Unexpected publication')
         for mount in service.get('volumes',[]):

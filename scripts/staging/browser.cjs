@@ -7,7 +7,7 @@ const {username,password,who,revoked}=JSON.parse(fs.readFileSync(0,'utf8'))
 const server=http.createServer((req,res)=>res.writeHead(403).end())
 server.on('connect',(req,socket,head)=>{
  if(req.url!==host+':443')return socket.destroy()
- const peer=require('node:net').connect(18443,'127.0.0.1',()=>{
+ const peer=require('node:net').connect(18088,'127.0.0.1',()=>{
   socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
   if(head.length)peer.write(head)
   socket.pipe(peer).pipe(socket)
@@ -59,7 +59,7 @@ async function run(){
   check((await call('/users'))[0]===(who==='staff'?403:200),'permissions '+who)
   for(const auth of [undefined, username+":"+revoked, "retired:"+revoked]){
   const denied=await new Promise((resolve,reject)=>{
-   https.get({hostname:'127.0.0.1',port:18443,servername:host,ca:fs.readFileSync(lab+'/shared/ca.crt'),
+   https.get({hostname:'127.0.0.1',port:18088,servername:host,ca:fs.readFileSync(lab+'/shared/ca.crt'),
     path:'/api/v1/auth/me',auth,headers:{Host:host,Cookie:'pwint_session='+cookie.value}},r=>{
      r.resume()
      resolve(r.statusCode===401&&r.headers['www-authenticate']?.startsWith('Basic '))

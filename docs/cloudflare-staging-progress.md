@@ -1,23 +1,29 @@
 # Cloudflare private staging • progress
 
-22 December 2026 • batch 2 • main 4251bac • v1.2.0. Owner plan in Downloads, PWINT_THIT_POS_CLOUDFLARE_STAGING_MASTER_PLAN.md, SHA-256 `566685d1d8942bb2455e2db775f8ed36291fe1bced58773a0617a55566b82229`. Resume earliest incomplete phase, at most two completions per authorized batch. Stop at missing evidence or approval.
+22 December 2026 • batch 2 • main cbde379 • v1.2.0. Owner plan in Downloads, PWINT_THIT_POS_CLOUDFLARE_STAGING_MASTER_PLAN.md, SHA-256 `83fbca1dffc6a5ca804a5adec077fb1ad34e433734f6b1d8bf41fadfd82781bf`. Resume earliest incomplete phase, at most two completions per authorized batch. Stop at missing evidence or approval.
 
 | Phase | Status | Evidence or next gate |
 |---|---|---|
 | 0 • Audit | COMPLETE | 21 Dec 2026 • 9171cf0 • approved isolation, parent and child [DNS evidence](cloudflare-staging-test-report.md). Preserve divergent sets for Phase 2 review. |
 | 1 • Isolated local staging | COMPLETE | 21 Dec 2026 • e4efe2b plus scripts/staging and docs. [Tests](cloudflare-staging-test-report.md) passed. Lab stopped with volumes retained. |
 | 2 • Free DNS and Nginx | COMPLETE | 22 Dec 2026 • Active on Free. Registry 4/4, public resolver samples 3/3 and isolated gateway checks passed. See direct DNS limitation below. |
-| 3 • Locally managed named tunnel | NOT STARTED | Awaiting provisioning approval. Separate approval required for public routing. |
-| 4 • Remote acceptance | NOT STARTED | External network tests and owner feedback |
+| 3 • Locally managed named tunnel | COMPLETE | 27 Dec 2026 • readiness gate, QUIC/HTTP2, public auth/cache/origin isolation and Ray/timing evidence passed. |
+| 4 • Remote acceptance | COMPLETE | 27 Dec 2026 • synthetic owner desktop and restricted staff mobile workflows passed. |
 | 5 • Operations and final review | NOT STARTED | [Runbook](cloudflare-staging-runbook.md), stop drill and decision |
 
-Owner approved 4 GiB RAM, 40 GiB virtual disk, separate Colima and synthetic PostgreSQL, staging.pwintthitdistribution.shop and loopback port 18088. The owner separately approved the registrar change. No public staging record, tunnel, real mail, paid services or production deployment.
+Owner approved 4 GiB RAM, 40 GiB virtual disk, separate Colima and synthetic PostgreSQL, staging.pwintthitdistribution.shop and loopback port 18088. The owner separately approved the registrar change. Only a static canary and its DNS route were approved. No real mail, paid services or POS publication.
 
-## Current stop • 22 December 2026
+## Current stop • 27 December 2026
 
-The owner approved the exact Cloudflare pair. After the [final inventory and DNSSEC checks](cloudflare-staging-test-report.md), Z.com saved bryce.ns.cloudflare.com and laura.ns.cloudflare.com. Confirmed on reload. Private rollback snapshots retained. All four .shop authorities and three sampled public resolvers returned the new pair. Web and mail data remain absent as before. Staging is NXDOMAIN. Do not resubmit or change records. Signed-in dashboard verified Active on Free. Laura answered authoritatively. Direct queries to bryce failed on this network despite successful preflight. Recheck independently before publication. Phase 3 requires separate authorization for provisioning and again for publication.
+Cloudflare Free DNS now routes staging.pwintthitdistribution.shop to pwint-pos-staging. Keep the connector off. The isolated staging stack and VM are stopped with the synthetic volume retained. Temporary tester credentials were revoked and deleted. The original POS was never connected. [Test results](cloudflare-staging-test-report.md) include the static canary evidence and the actual-app publication failure.
 
-[Local verification](cloudflare-staging-test-report.md) passed on 127.0.0.1:18443 with the original frontend port removed. No testers remain enabled. Lab stopped with volumes retained. Batch 2 has one completed phase. Only Phase 3 remains in this batch. Earlier approval requests below are historical.
+Batch 2 remains at one completed phase. The static canary and transport gates passed. The approved actual-app diagnostic reproduction started the isolated stack, verified loopback gateway credentials and confirmed separate staging images, networks and volume. With sanitized timing enabled, missing, invalid and revoked credentials returned 401 in about 1.0–1.2 seconds. The valid gateway credential reached the backend and received its expected 401, while the gateway status log recorded that request as the only upstream request. Independent Singapore and Los Angeles invalid-credential probes returned 401 with private no-store and verified TLS. The earlier public timeout did not reproduce. The evidence points to a transient edge or connector lifecycle event rather than bcrypt, Nginx authentication, proxy timeout or application behavior. The tunnel was disconnected, diagnostic instrumentation was restored, temporary credentials were revoked and deleted, and the isolated stack and VM were stopped with the synthetic volume retained. Phase 3 remains BLOCKED pending a separate approval to republish after this diagnosis. Phase 4 was not started.
+
+## Phase 3 and Phase 4 completion • 27 December 2026
+
+Batch 2 completes Phases 3 and 4. The connector readiness gate reported HTTP 200 with four ready connections before public requests. QUIC and HTTP/2 transport checks passed. Public anonymous, invalid and revoked gateway credentials consistently returned 401 with private no-store. Valid gateway credentials reached the isolated application and then received the expected POS-session 401. The original POS and production volumes remained untouched. The prior timeout did not recur.
+
+Phase 4 used the synthetic owner in a desktop Chromium context and the restricted staff role in a 390px mobile context. Owner OTP login, dashboard, inventory, reports, POS, quote, cash checkout, invoice persistence after reload and logout passed. Staff OTP login, backend permission denial, protected-page denial and mobile no-overflow checks passed. The fixture cash unit was marked as the default sale unit in the isolated synthetic database because the original fixture had both sale units disabled. No application code or production data changed. Keep the connector and stack available until the owner directs the Phase 5 stop procedure.
 
 ## 21 December 2026 • earlier review
 

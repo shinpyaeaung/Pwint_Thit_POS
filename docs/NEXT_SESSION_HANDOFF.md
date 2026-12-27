@@ -407,3 +407,15 @@ This supersedes the earlier request for cutover approval. Z.com retained registr
 ### 22 December 2026 • Phase 2 complete • batch 2 paused for approval
 
 The signed-in Domains table confirmed Active on Free. The registry, three public resolvers and laura agreed. Direct bryce queries still failed from the Mac. See [test evidence](cloudflare-staging-test-report.md) and repeat that check from another network before publication. No repeat registrar change. No shop or database work. Keep the offline mail fixture private. Only Phase 3 remains in this batch. Wait for specific approval to verify no-card eligibility and provision a locally managed named tunnel. Keep credentials outside Git. No DNS route, public canary or application publication without separate permission. Stop after Phase 3 or any blocker.
+
+### 22 December • Phase 3 provisioned, awaiting separate route approval
+
+Batch 2 remains open. Reuse pwint-pos-staging and cloudflared 2026.12.2. Zero connections and no DNS route. Only the isolated HTTPS gateway may use 127.0.0.1:18088. Independent Bryce and Laura SOA checks matched. Local Bryce TCP remains unavailable. Staging stopped and testers disabled. [Runbook](cloudflare-staging-runbook.md) covers private credential separation, offline validation and the publication hold. Keep the lab mail fixture disconnected. Require explicit protected canary approval, then separate POS publication approval. No Phase 4 or phase completion commit yet.
+
+### 22 December • public static canary disconnected
+
+The approved staging route exists. Do not recreate it or run the host connector against the offline POS. Zero connections verified. See [shutdown drill and remaining tests](cloudflare-staging-test-report.md). Keep the tunnel off pending review of the failed disconnected-response check and a working trusted external TLS client. Only static canary retesting can be considered next. No POS approval, Phase 4 or phase completion commit. Batch 2 remains in Phase 3.
+
+### 27 December 2026 • Phases 3 and 4 complete
+
+The approved isolated synthetic staging application passed connector readiness, QUIC and HTTP/2 transport, public gateway authentication, cache and origin-isolation checks, owner desktop acceptance and restricted staff mobile permission checks at `https://staging.pwintthitdistribution.shop`. The previous invalid-credential timeout did not recur. The owner-only tester credential file remains outside Git. Phase 5 is not started. Stop and revoke access before beginning operations review.

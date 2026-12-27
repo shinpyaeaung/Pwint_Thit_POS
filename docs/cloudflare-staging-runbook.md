@@ -1,14 +1,14 @@
-# Local private staging • Phase 2
+# Local private staging • Phase 3 provisioning
 
-The dedicated Mac lab normally stays stopped. These commands apply to the existing initialized profile only. No Cloudflare route or real mail delivery exists. The original HTTP listener is retired. Use verified HTTPS only.
+The dedicated Mac lab normally stays stopped. These commands apply to the existing initialized profile only. A public DNS route now exists. Never run a connector against this offline lab. No real mail delivery exists. The original HTTP listener is retired. Use verified HTTPS only.
 
 ## Start from the repository root
 
-Check that the pwint-staging profile exists and 18443 is unused. If the profile or private settings are missing, or the port is taken, stop and investigate. Do not create replacement credentials for a populated database. Skip the VM start if it is already running.
+Check that the pwint-staging profile exists and 18088 is unused. If the profile or private settings are missing, or the port is taken, stop and investigate. Do not create replacement credentials for a populated database. Skip the VM start if it is already running.
 
 ```sh
 colima list
-lsof -nP -iTCP:18443 -sTCP:LISTEN
+lsof -nP -iTCP:18088 -sTCP:LISTEN
 colima start pwint-staging --activate=false
 docker context show
 docker --context colima-pwint-staging volume ls
@@ -16,7 +16,7 @@ python3 -B scripts/staging/local.py check
 python3 -B scripts/staging/local.py start
 python3 -B scripts/staging/local.py status
 host=staging.pwintthitdistribution.shop
-curl --noproxy '*' --cacert "$HOME/.local/share/pwint-staging/shared/ca.crt" --connect-to "$host:443:127.0.0.1:18443" -sS -o /dev/null -w '%{http_code}\n' "https://$host/api/v1/health"
+curl --noproxy '*' --cacert "$HOME/.local/share/pwint-staging/shared/ca.crt" --connect-to "$host:443:127.0.0.1:18088" -sS -o /dev/null -w '%{http_code}\n' "https://$host/api/v1/health"
 ```
 
 Expect 401 for the anonymous probe. Expect default context colima, separate staging volume pwint-thit-tunnel-staging_data, healthy PostgreSQL, API and Nginx, running mailbox and successful one-shot migrate/grants exits. Verify the listener is loopback only. The guard checks the staging daemon name and resolved Compose configuration internally. Never print resolved settings. Do not run seed.py again. It expects an empty staging database.
@@ -69,3 +69,22 @@ done
 ```
 
 Rollback requires specific approval. Check the owner-only zcom-before-cutover and delegation snapshots under ~/.local/share/pwint-staging. Confirm the old servers still serve the full current zone, reconcile later changes and check DS compatibility first. Restore the recorded registrar list only if approved. Check registry, resolving clients and service continuity again. Never mix providers or copy old provider apex NS rows into Cloudflare.
+
+## Phase 3 • public DNS exists, connector stopped
+
+Use `python3 -B scripts/staging/tunnel.py` for local configuration and rule validation only. It refuses unexpected existing content. Do not repeat login or tunnel creation. The private lab holds tunnel-admin/cert.pem for management and tunnel-runtime/pwint-pos-staging.json plus config.yml for runtime. Directories are 0700, files 0600. Keep these outside Git and the VM share. Both directories belong to the Mac owner. Separate file locations alone do not isolate processes running as that user. Before operating a public connector, isolate the management certificate from its runtime identity and provide only the tunnel JSON, verified CA and configuration. Never print credentials or run a background service.
+
+The offline config matches only staging.pwintthitdistribution.shop, verifies the origin certificate using the local CA and hostname, and rejects other hosts with 404. Never start a connector against the offline POS and mock mailbox. For a separately approved canary, replace the upstream with harmless content behind the gate, verify credentials, edge HTTPS, origin trust, cache bypass, client attribution, throttles and shutdown readiness first. Verify public denial externally before any separately approved POS switch. Stop foreground connector first on any failure. Do not remove the tunnel or change DNS without approval.
+
+Before every public validation run, start the foreground connector and execute `python3 -B scripts/staging/connector_ready.py`. It requires HTTP 200 from the local readiness endpoint and at least four ready connections within 45 seconds. Do not send public requests before this gate passes. Record only response status, elapsed time, cache headers and Cloudflare Ray IDs. Never record credentials, cookies, request bodies or authorization values.
+
+The Phase 3/4 acceptance run completed with this gate at `status=200`, `readyConnections=4`. The approved staging tester identities are stored only in `~/.local/share/pwint-staging/tester-credentials.json`. Share them privately and revoke them before the Phase 5 shutdown. The public URL is `https://staging.pwintthitdistribution.shop`. Browser access first presents the Nginx Basic Authentication challenge, followed by the synthetic OTP sign-in page. Use the owner identity for functional acceptance. Use the staff identity only for restricted-permission checks.
+
+### Emergency stop for the public canary
+
+1. Interrupt the test runner first so it cannot start another cycle. From a separate terminal check the staging context and run `docker --context colima-pwint-staging kill pwint-test-link` if still running. The tested shutdown used the exact connector container ID. A separate 110-second process also targets that ID. Never use the default context.
+2. Stop only pwint-test-page if still running. Both temporary containers auto-remove. Check `docker --context colima-pwint-staging ps` and ensure both are absent. Verify no host connector and zero connections in Cloudflare. Do not display credential files.
+3. Check public HTTPS without credentials from independent networks. During shutdown 502 preceded 530/1033. Confirm no canary body, challenge or cached success and wait for zero connections. Do not assume an immediate 530. Any served content after shutdown requires investigation. Keep DNS unchanged unless separately authorized.
+4. Only when the staging daemon is idle, stop the staging VM as above. Never start the old host tunnel config against the offline stack. The public DNS route persists while disconnected.
+
+The canary harness uses a separate private loopback namespace and ephemeral certificate, page and credentials. Keep remote modes on hold. The existing exact 530 check at four seconds stopped the restart cycle. Review transitional errors without weakening cache checks before retesting. Use a trusted client with a working verified TLS connection for authenticated checks. Never send authentication material to public probes.

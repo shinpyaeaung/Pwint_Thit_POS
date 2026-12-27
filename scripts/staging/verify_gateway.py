@@ -45,7 +45,7 @@ def matrix():
 
     def request(method='GET', path='/', auth=None, host=HOST):
         conn = http.client.HTTPSConnection(HOST, context=ctx, timeout=12)
-        conn.sock = ctx.wrap_socket(socket.create_connection(('127.0.0.1',18443),12),
+        conn.sock = ctx.wrap_socket(socket.create_connection(('127.0.0.1',18088),12),
                                     server_hostname=HOST)
         headers = {'Host':host, 'Connection':'close'}
         if auth:

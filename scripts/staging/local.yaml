@@ -16,7 +16,7 @@ services:
     user: "${SINK_UID:?}:20"
     command: [nginx, -e, stderr, -p, /tmp/, -c, /gate/nginx.conf, -g, "daemon off;"]
     networks: [entrance, web]
-    ports: ["127.0.0.1:18443:8443"]
+    ports: ["127.0.0.1:18088:8443"]
     depends_on:
       frontend: {condition: service_healthy}
     read_only: true
