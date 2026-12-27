@@ -1,6 +1,6 @@
-# Local private staging • Phase 3 provisioning
+# Local private staging • operations and final review
 
-The dedicated Mac lab normally stays stopped. These commands apply to the existing initialized profile only. A public DNS route now exists. Never run a connector against this offline lab. No real mail delivery exists. The original HTTP listener is retired. Use verified HTTPS only.
+The dedicated Mac lab normally stays stopped. These commands apply to the existing initialized profile only. A public DNS route exists, and the foreground connector makes it reachable on demand. The staging backend uses the configured Resend API. The synthetic mailbox remains an isolated offline fixture and is never connected to the published gateway. The original HTTP listener is retired. Use verified HTTPS only.
 
 ## Start from the repository root
 
@@ -19,7 +19,7 @@ host=staging.pwintthitdistribution.shop
 curl --noproxy '*' --cacert "$HOME/.local/share/pwint-staging/shared/ca.crt" --connect-to "$host:443:127.0.0.1:18088" -sS -o /dev/null -w '%{http_code}\n' "https://$host/api/v1/health"
 ```
 
-Expect 401 for the anonymous probe. Expect default context colima, separate staging volume pwint-thit-tunnel-staging_data, healthy PostgreSQL, API and Nginx, running mailbox and successful one-shot migrate/grants exits. Verify the listener is loopback only. The guard checks the staging daemon name and resolved Compose configuration internally. Never print resolved settings. Do not run seed.py again. It expects an empty staging database.
+Expect 401 for the anonymous probe. Expect default context colima, separate staging volume pwint-thit-tunnel-staging_data, healthy PostgreSQL, API and Nginx, a private offline mailbox fixture and successful one-shot migrate/grants exits. Verify the listener is loopback only. The guard checks the staging daemon name and resolved Compose configuration internally. Never print resolved settings. Do not run seed.py again. It expects an empty staging database.
 
 ## Offline verification and revocation
 
@@ -43,14 +43,14 @@ if [ "$(docker context show)" != "$previous_context" ]; then docker context use 
 docker context show
 ```
 
-Run with DOCKER_CONTEXT and DOCKER_HOST unset. Colima 0.10.3 switched the CLI selector to default during the shutdown test. The original selector was restored to colima. Confirm the staging daemon has no other active work before stopping the VM. Keep the named data volume, regression volume and private settings. This is the default cleanup. For a service restart use stop then start on the wrapper, without stopping the VM. Never prune, remove volumes, reset Colima, run an unqualified Compose command or stop the default profile. If shutdown fails, inspect only the dedicated profile. There is no connector to stop.
+Run with DOCKER_CONTEXT and DOCKER_HOST unset. Stop the foreground cloudflared process before stopping the staging stack. Colima 0.10.3 switched the CLI selector to default during the shutdown test. The original selector was restored to colima. Confirm the staging daemon has no other active work before stopping the VM. Keep the named data volume, regression volume and private settings. This is the default cleanup. For a service restart use stop then start on the wrapper, without stopping the VM. Never prune, remove volumes, reset Colima, run an unqualified Compose command or stop the default profile. If shutdown fails, inspect only the dedicated profile.
 
 ## Local diagnostics
 
 * Private settings and local certificate material live under the owner's ~/.local/share/pwint-staging directory outside Git. Only its shared subfolder is mounted, read-only. Keep the env file owner-only. Do not send logs, developer traces, keys or codes.
-* The HTTPS mail sink handles only the two synthetic identities. Mock and browser leaf certificates expire 4 January 2027 at 16:00 UTC. Renew privately before further tests after expiry. Never disable trust checks. The Firefox test used a temporary profile and a loopback CONNECT relay, closed after use. No system trust change was made.
+* The HTTPS mail sink handles only the two synthetic identities and remains an offline fixture. The published staging backend uses Resend. Mock and browser leaf certificates expire 4 January 2027 at 16:00 UTC. Renew privately before further tests after expiry. Never disable trust checks. The Firefox test used a temporary profile and a loopback CONNECT relay, closed after use. No system trust change was made.
 * A 401 after login requires a check of the VM clock, session lifecycle and OTP delivery. Preserve authorization and revocation checks. The old QA2 issue is still open. See the [test record](cloudflare-staging-test-report.md).
-* Never connect the synthetic mail sink to a published route. Reassess the mail path and access controls before any remote use. Mac sleep, internet or Docker downtime interrupts remote use.
+* Never connect the synthetic mail sink to a published route. The Resend path requires outbound HTTPS from the backend. Mac sleep, internet or Docker downtime interrupts remote use.
 
 ## DNS after the approved 22 December registrar change
 
@@ -70,7 +70,7 @@ done
 
 Rollback requires specific approval. Check the owner-only zcom-before-cutover and delegation snapshots under ~/.local/share/pwint-staging. Confirm the old servers still serve the full current zone, reconcile later changes and check DS compatibility first. Restore the recorded registrar list only if approved. Check registry, resolving clients and service continuity again. Never mix providers or copy old provider apex NS rows into Cloudflare.
 
-## Phase 3 • public DNS exists, connector stopped
+## Public DNS and foreground connector
 
 Use `python3 -B scripts/staging/tunnel.py` for local configuration and rule validation only. It refuses unexpected existing content. Do not repeat login or tunnel creation. The private lab holds tunnel-admin/cert.pem for management and tunnel-runtime/pwint-pos-staging.json plus config.yml for runtime. Directories are 0700, files 0600. Keep these outside Git and the VM share. Both directories belong to the Mac owner. Separate file locations alone do not isolate processes running as that user. Before operating a public connector, isolate the management certificate from its runtime identity and provide only the tunnel JSON, verified CA and configuration. Never print credentials or run a background service.
 
@@ -78,7 +78,16 @@ The offline config matches only staging.pwintthitdistribution.shop, verifies the
 
 Before every public validation run, start the foreground connector and execute `python3 -B scripts/staging/connector_ready.py`. It requires HTTP 200 from the local readiness endpoint and at least four ready connections within 45 seconds. Do not send public requests before this gate passes. Record only response status, elapsed time, cache headers and Cloudflare Ray IDs. Never record credentials, cookies, request bodies or authorization values.
 
-The Phase 3/4 acceptance run completed with this gate at `status=200`, `readyConnections=4`. The approved staging tester identities are stored only in `~/.local/share/pwint-staging/tester-credentials.json`. Share them privately and revoke them before the Phase 5 shutdown. The public URL is `https://staging.pwintthitdistribution.shop`. Browser access first presents the Nginx Basic Authentication challenge, followed by the synthetic OTP sign-in page. Use the owner identity for functional acceptance. Use the staff identity only for restricted-permission checks.
+The Phase 3/4 acceptance run completed with this gate at `status=200`, `readyConnections=4`. The approved staging tester identities are stored only in `~/.local/share/pwint-staging/tester-credentials.json`. Share them privately and revoke them before stopping the route. The public URL is `https://staging.pwintthitdistribution.shop`. Browser access first presents the Nginx Basic Authentication challenge, followed by the normal Resend-backed POS OTP sign-in page. Use the confirmed owner identity for functional acceptance. Use the staff identity only for restricted-permission checks.
+
+
+## Phase 5 final operating state • 27 December 2026
+
+Phase 4 owner mobile acceptance is confirmed. No mobile login or OTP test is required for this phase. The final staging configuration uses `https://api.resend.com` from the backend `web` network. The synthetic mailbox remains isolated on the `mail` network and is not reachable from the gateway or published route. The owner fixture record is `shinpyaung4@gmail.com`.
+
+For an on-demand session, start the dedicated Colima profile, run `python3 -B scripts/staging/local.py check`, then `python3 -B scripts/staging/local.py start`. In a separate foreground terminal run the named connector with the private tunnel runtime configuration. Before any public request, run `python3 -B scripts/staging/connector_ready.py` and require HTTP 200 with four ready connections. Stop the foreground connector first. Then run `python3 -B scripts/staging/local.py stop` and stop only `pwint-staging` with `colima stop --profile pwint-staging`. Keep the named volume and private settings. Never run an unqualified Compose command or stop the default Colima profile.
+
+The Phase 5 stop and restart drill passed. The staging stack exposed only `127.0.0.1:18088`, anonymous HTTPS returned 401 with `private, no-store`, the Resend endpoint passed outbound TLS reachability, and the synthetic database retained 2 users, 1 supplier, 1 purchase, 3 sales, 1 batch and 4 movements across restart. Integrity and FIFO reconciliation returned zero violations. A temporary PostgreSQL custom-format backup restored to a disposable database with 2 users and 3 sales, then the temporary database was removed. The staging VM and connector are stopped after verification. The DNS route remains unchanged and disconnected.
 
 ### Emergency stop for the public canary
 

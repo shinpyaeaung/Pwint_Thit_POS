@@ -1,4 +1,4 @@
-"""Manage only the synthetic, offline Mac lab. No default project or env fallback."""
+"""Manage only the isolated staging Mac lab. No default project or env fallback."""
 import json
 import os
 from pathlib import Path
@@ -69,8 +69,8 @@ def check():
             (ROOT/'scripts/staging/gateway.conf').read_bytes(), 'Unexpected gateway configuration')
     env=services['backend']['environment']
     require(env['APP_ENV']=='staging' and env['ALLOWED_ORIGINS']=='https://'+HOST and
-            env['RESEND_BASE_URL']=='https://mailbox:8443' and
-            set(services['backend']['networks'])=={'data','app','mail'},'Unexpected backend')
+            env['RESEND_BASE_URL']=='https://api.resend.com' and
+            set(services['backend']['networks'])=={'data','app','web'},'Unexpected backend')
     require(services['postgres']['environment']['POSTGRES_DB']=='pwint_staging','Wrong database')
 
 
@@ -84,6 +84,6 @@ if __name__=='__main__':
         print(compose('stop'))
         sys.exit(0)
     check()
-    print('PASS staging engine, project, mounts, network, binding, DB, images and mock',flush=True)
+    print('PASS staging engine, project, mounts, network, binding, DB, images and Resend path',flush=True)
     if actions[sys.argv[1]]:
         print(compose(*actions[sys.argv[1]]))

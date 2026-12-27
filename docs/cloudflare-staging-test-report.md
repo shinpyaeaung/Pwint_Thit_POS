@@ -173,7 +173,7 @@ The signed-in Safari Cloudflare Domains table showed pwintthitdistribution.shop,
 * Cleanup passed. The tunnel was disconnected, the timing instrumentation was removed, the original gateway configuration matched `scripts/staging/gateway.conf`, diagnostic credentials were revoked and deleted, no listener remained, and the isolated VM was stopped with its synthetic volume retained. Production and the original POS were untouched. Phase 4 remains unstarted. Separate approval is required before republishing the staging POS.
 
 
-## Phase 3 and Phase 4 approved publication • 27 December 2026
+## Historical Phase 3 and Phase 4 approved publication • 27 December 2026
 
 * PASS connector readiness gate. Foreground `cloudflared` reported HTTP 200, four ready connections and connector ID `0d45eef8-45d1-4524-93ea-201b1889a3ba` before external validation. No public request was sent before readiness.
 * PASS public security boundary. Anonymous `/`, invalid `/api/v1/auth/me`, and valid gateway credentials without a POS session returned 401 with private no-store. The valid gateway case reached the isolated backend and returned its expected session 401. No unauthorized gateway request reached the POS backend. Public TLS certificate validation succeeded and Ray IDs included `a7069edfb8e4f92a-SIN`, `a7069ee61ca23e5c-SIN` and `a7069eed4e4a987a-SIN`.
@@ -182,3 +182,30 @@ The signed-in Safari Cloudflare Domains table showed pwintthitdistribution.shop,
 * PASS cache and isolation controls. Protected responses remained private and uncached. The public route exposed only the isolated gateway and synthetic stack. No direct frontend, API, mailbox or PostgreSQL listener was published. The original POS services, database records and Docker volumes were not accessed.
 * Fixture note. The synthetic BOTTLE unit was marked `is_default_sale=true` in the isolated staging database because the fixture had no default sale unit. This was a test-data-only correction required by the existing checkout validation. No application code was modified.
 * Phase gates. Phase 3 and Phase 4 are COMPLETE for this batch. Phase 5 has not started. The connector and isolated stack remain running for the approved tester access. Stop and revoke access immediately if a critical security failure appears.
+
+## Historical Phase 4 diagnostic checkpoint • superseded by owner confirmation
+
+Owner mobile testing found no OTP email and apparent VPN dependence. Reproduction and diagnosis used the isolated staging project only.
+
+* OTP provider check PASS. `scripts/staging/local.yaml` sets the staging backend `RESEND_BASE_URL` to the private `https://mailbox:8443` synthetic sink. The staging `RESEND_API_KEY` is not used to reach Resend. The sink accepts only the two synthetic identities and has no published host port. This explains why a real phone mailbox receives no code.
+* OTP retrieval fix PASS locally and publicly. The sink now has an HTML form at `/__staging/otp`. The route is exact, gateway-authenticated, restricted to the synthetic identities, uncached and served over the existing verified TLS chain. It does not alter the POS OTP API or expose the sink directly. Owner request → retrieval → verification → session checks passed locally and through the public hostname.
+* Transport diagnosis PASS. Without a running connector, DNS resolved Cloudflare edge addresses, TCP and TLS completed, and Cloudflare returned `530 error code: 1033` for `/`, `/api/v1/health` and `/__staging/otp`. With the named connector held in a foreground session, the readiness gate reported four QUIC connections and status 200. Public no-VPN responses then returned 401 Basic challenges with private no-store. Timing was approximately 0.05 seconds to TCP, 0.11–0.14 seconds to TLS and about 1.0 seconds to the gateway challenge. The public owner OTP flow returned request 202, a six-digit synthetic code, verify 200 and a SUPER_ADMIN session.
+* TLS forwarding correction PASS. The first staging-only OTP route attempt returned 502 because Nginx trusted the mailbox leaf certificate instead of the staging CA. The gateway now trusts the CA while keeping `proxy_ssl_verify on`, `proxy_ssl_server_name on` and `proxy_ssl_name mailbox`. Temporary diagnostic logging was restored to critical-only after verification.
+* Security checks PASS. Anonymous root, health and OTP routes remain 401 with a Basic challenge and `private, no-store`. Invalid tester identities return no code. The original POS context, database, volumes and business records were not accessed or changed. `make check` passed, including Go race/vet, frontend lint, 13 unit tests and the production build.
+
+At that checkpoint Phase 4 was waiting for owner confirmation. The owner has since confirmed phone access without VPN and Gmail OTP login. This historical checkpoint is superseded. The staging tunnel remains on-demand and has no uptime while the Mac, Docker/Colima or internet is offline.
+
+## Phase 5 final operations • 27 December 2026
+
+The owner confirmed Phase 4 Owner Mobile Acceptance. The owner had already logged into the staging POS from a phone without VPN and verified Gmail OTP login. No mobile login test or OTP email was repeated during Phase 5.
+
+* Configuration PASS. `scripts/staging/local.yaml` now uses `RESEND_BASE_URL=https://api.resend.com` and gives the backend outbound access through the project `web` network. The gateway has no synthetic OTP route and no `mail` network. The synthetic mailbox remains a private offline fixture. `scripts/staging/local.py check` passed.
+* Owner identity PASS. The isolated synthetic owner record is `shinpyaung4@gmail.com`. Staff remains the restricted synthetic identity. No production user or database was changed.
+* Service and boundary checks PASS. The dedicated `pwint-staging` profile started only on `colima-pwint-staging`. PostgreSQL, API, frontend and gateway became healthy. The gateway exposed only `127.0.0.1:18088`. Nginx syntax passed for the staging configuration. Anonymous HTTPS returned 401 with a Basic challenge and `private, no-store`. The backend reached Resend over verified HTTPS without sending an email.
+* Integrity checks PASS. `scripts/verify-integrity.sql` and `scripts/verify-cost-layers.sql` returned zero violations. The synthetic database retained 2 users, 1 supplier, 1 purchase, 3 sales, 1 batch and 4 inventory movements.
+* Stop and restart PASS. `scripts/staging/local.py stop` removed the staging listener while retaining `pwint-thit-tunnel-staging_data`. A subsequent start restored healthy services, the owner record and all recorded synthetic counts. Anonymous denial remained 401 with `private, no-store` after restart.
+* Backup and restore PASS. A temporary PostgreSQL custom-format backup restored into a disposable `restore_staging` database with 2 users and 3 sales. The disposable database and archive were removed after verification. The encrypted archive helper was unavailable because `age` and `age-keygen` are not installed on this Mac. Existing encrypted restore evidence remains in [the recovery record](backup-and-disaster-recovery.md).
+* Monitoring checks PASS. `python3 -B scripts/ops/test_monitor.py` passed all 3 tests.
+* Final cleanup PASS. The foreground connector was not started during this read-only-to-operations transition. The staging stack and `pwint-staging` VM were stopped after the checks. The Cloudflare DNS route remains unchanged and disconnected. No production context, service, volume or business record was accessed.
+
+Phase 5 is **COMPLETE**. Final staging status is **PRIVATE STAGING VERIFIED** for the confirmed synthetic staging scope. Production remains NO-GO and requires its separate VPS, hosted release, monitoring, backup and authorization gates.

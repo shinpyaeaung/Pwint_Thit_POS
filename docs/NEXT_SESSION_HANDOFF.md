@@ -1,5 +1,15 @@
 # Pwint Thit POS 1.2 handoff
 
+## 27 December 2026 • Phase 5 staging final review
+
+The owner confirmed successful staging POS access from a phone without VPN and verified Gmail OTP login using `shinpyaung4@gmail.com`. Phase 4 Owner Mobile Acceptance is CONFIRMED. No mobile login or OTP delivery test was repeated during Phase 5.
+
+Phase 5 completed the final staging operations review. The staging override now uses the configured Resend API at `https://api.resend.com`. The backend uses the project web network for outbound HTTPS. The synthetic mailbox remains an isolated offline fixture on the private mail network and is not connected to the gateway. The gateway has no synthetic OTP route. The staging database owner record is `shinpyaung4@gmail.com`.
+
+`make check` passed. The staging-only configuration guard, service health, Nginx syntax, loopback binding, anonymous 401/private no-store response, Resend TLS reachability, integrity checks, FIFO cost checks, stop/restart persistence, temporary PostgreSQL backup/restore and three monitor tests passed. Synthetic counts remained 2 users, 1 supplier, 1 purchase, 3 sales, 1 batch and 4 inventory movements. The staging stack, foreground connector and dedicated Colima VM are stopped. The named staging volume is retained. No production service, volume, database or business record was accessed.
+
+Cloudflare Phase 3 and Phase 4 work remains complete. Phase 5 is complete with final status **PRIVATE STAGING VERIFIED**. Production remains NO-GO. See [Cloudflare staging progress](cloudflare-staging-progress.md), [test evidence](cloudflare-staging-test-report.md) and the [operations runbook](cloudflare-staging-runbook.md).
+
 ## November 3: original transfer batches, FIFO costs and sales analytics
 
 Implemented the user's scope across database/API/tests/UI. Warehouse transfers preserve original product and batch identity and merge destination quantities into one inventory position per warehouse/batch. The user explicitly chose separate FIFO cost records behind that position. Migrations 000048–000052 seed current cost records, track their remaining quantities through immutable movement allocations, preserve historical arrival order, and use exact FIFO costs for sales, returns, damage/missing and warehouse valuation. Displayed landed unit/carton costs are remaining-stock averages for reference. Existing transferred stock and reservations are reclassified to original batches through audited adjustments; historical transfer-derived batches and invoices remain immutable.

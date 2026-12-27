@@ -2,6 +2,10 @@
 
 **HOLD • Phase 11 accepted, release gates outstanding.** On 21 December 2026 the local rehearsal used source `354dcdaf2b6da4acf5ad0d7e104a0c16312f0dc8`. No sealed release candidate has been accepted. [Test evidence](production-testing-report.md#phase-11-rehearsal) · [User guide](user-guide.md) · [Open findings](production-readiness-audit.md)
 
+## Private staging evidence • 27 December 2026
+
+Cloudflare private staging is **PRIVATE STAGING VERIFIED** for synthetic data. The owner confirmed phone access without VPN and Gmail OTP login. Phase 5 operations verified the Resend path, loopback gateway, isolated database, stop/restart persistence, integrity checks, temporary backup/restore and monitoring tests. The staging Mac, Colima profile and foreground connector are stopped with the staging volume retained. These results support staging acceptance and do not close the separate VPS production gates below.
+
 ## Run the owner session
 
 Use a dedicated test database with fake staff, customers, supplier, accounts and barcodes. Confirm the test environment with the facilitator before posting anything. Never use the ordinary shop database. Use mock email. Record the build, date, tester, device, starting stock and balances privately. Run independent examples with unique items and accounts. Keep the same sale across its related checks. Compare changes against opening figures.

@@ -1,25 +1,27 @@
 # Cloudflare private staging • progress
 
-22 December 2026 • batch 2 • main cbde379 • v1.2.0. Owner plan in Downloads, PWINT_THIT_POS_CLOUDFLARE_STAGING_MASTER_PLAN.md, SHA-256 `83fbca1dffc6a5ca804a5adec077fb1ad34e433734f6b1d8bf41fadfd82781bf`. Resume earliest incomplete phase, at most two completions per authorized batch. Stop at missing evidence or approval.
+27 December 2026 • batch 3 • parent `0163bf6` • v1.2.0. Owner plan in Downloads, `PWINT_THIT_POS_CLOUDFLARE_STAGING_MASTER_PLAN.md`, SHA-256 `83fbca1dffc6a5ca804a5adec077fb1ad34e433734f6b1d8bf41fadfd82781bf`. Phase 4 owner mobile acceptance is confirmed. Phase 5 is complete and the final staging state is stopped.
 
 | Phase | Status | Evidence or next gate |
 |---|---|---|
-| 0 • Audit | COMPLETE | 21 Dec 2026 • 9171cf0 • approved isolation, parent and child [DNS evidence](cloudflare-staging-test-report.md). Preserve divergent sets for Phase 2 review. |
-| 1 • Isolated local staging | COMPLETE | 21 Dec 2026 • e4efe2b plus scripts/staging and docs. [Tests](cloudflare-staging-test-report.md) passed. Lab stopped with volumes retained. |
-| 2 • Free DNS and Nginx | COMPLETE | 22 Dec 2026 • Active on Free. Registry 4/4, public resolver samples 3/3 and isolated gateway checks passed. See direct DNS limitation below. |
+| 0 • Audit | COMPLETE | 21 Dec 2026 • `9171cf0` • approved isolation, parent and child [DNS evidence](cloudflare-staging-test-report.md). |
+| 1 • Isolated local staging | COMPLETE | 21 Dec 2026 • `e4efe2b` plus scripts/staging and docs. [Tests](cloudflare-staging-test-report.md) passed. |
+| 2 • Free DNS and Nginx | COMPLETE | 22 Dec 2026 • Active on Free. Registry and public resolver samples passed. Direct Bryce authority reachability remains a recorded limitation. |
 | 3 • Locally managed named tunnel | COMPLETE | 27 Dec 2026 • readiness gate, QUIC/HTTP2, public auth/cache/origin isolation and Ray/timing evidence passed. |
-| 4 • Remote acceptance | COMPLETE | 27 Dec 2026 • synthetic owner desktop and restricted staff mobile workflows passed. |
-| 5 • Operations and final review | NOT STARTED | [Runbook](cloudflare-staging-runbook.md), stop drill and decision |
+| 4 • Remote acceptance | CONFIRMED | 27 Dec 2026 • owner confirmed Gmail OTP login and POS use from a phone without VPN. No mobile test was repeated in Phase 5. |
+| 5 • Operations and final review | COMPLETE | 27 Dec 2026 • Resend configuration, owner identity, stop/restart, persistence, integrity, backup/restore and monitoring checks passed. Connector and VM stopped with the named volume retained. |
 
-Owner approved 4 GiB RAM, 40 GiB virtual disk, separate Colima and synthetic PostgreSQL, staging.pwintthitdistribution.shop and loopback port 18088. The owner separately approved the registrar change. Only a static canary and its DNS route were approved. No real mail, paid services or POS publication.
+The staging backend uses the configured Resend API. The synthetic mailbox remains an isolated offline fixture and is not connected to the gateway. The confirmed owner record is `shinpyaung4@gmail.com`. The route remains DNS-configured and disconnected when the foreground connector is stopped. Production remains NO-GO.
 
-## Current stop • 27 December 2026
+## Phase 5 final state • 27 December 2026
 
-Cloudflare Free DNS now routes staging.pwintthitdistribution.shop to pwint-pos-staging. Keep the connector off. The isolated staging stack and VM are stopped with the synthetic volume retained. Temporary tester credentials were revoked and deleted. The original POS was never connected. [Test results](cloudflare-staging-test-report.md) include the static canary evidence and the actual-app publication failure.
+Phase 4 Owner Mobile Acceptance is **CONFIRMED** by the owner. No additional mobile login or OTP delivery test was performed. The staging configuration now uses `RESEND_BASE_URL=https://api.resend.com`, keeps the backend on the project `web` network for outbound HTTPS, and keeps the synthetic mailbox on its private `mail` network without a gateway route.
 
-Batch 2 remains at one completed phase. The static canary and transport gates passed. The approved actual-app diagnostic reproduction started the isolated stack, verified loopback gateway credentials and confirmed separate staging images, networks and volume. With sanitized timing enabled, missing, invalid and revoked credentials returned 401 in about 1.0–1.2 seconds. The valid gateway credential reached the backend and received its expected 401, while the gateway status log recorded that request as the only upstream request. Independent Singapore and Los Angeles invalid-credential probes returned 401 with private no-store and verified TLS. The earlier public timeout did not reproduce. The evidence points to a transient edge or connector lifecycle event rather than bcrypt, Nginx authentication, proxy timeout or application behavior. The tunnel was disconnected, diagnostic instrumentation was restored, temporary credentials were revoked and deleted, and the isolated stack and VM were stopped with the synthetic volume retained. Phase 3 remains BLOCKED pending a separate approval to republish after this diagnosis. Phase 4 was not started.
+The dedicated staging stack passed `local.py check`, startup, health and Nginx syntax checks. Anonymous loopback HTTPS returned 401 with `private, no-store`. The backend reached Resend over verified HTTPS without sending an email. Existing synthetic data remained 2 users, 1 supplier, 1 purchase, 3 sales, 1 batch and 4 inventory movements after the stop/restart drill. Integrity and FIFO checks returned zero violations. A temporary PostgreSQL backup restored into a disposable database with 2 users and 3 sales, then the disposable database was removed. The monitor test suite passed all 3 tests.
 
-## Phase 3 and Phase 4 completion • 27 December 2026
+The final safe state is `pwint-staging` stopped, the foreground connector stopped, the staging listener absent, and `pwint-thit-tunnel-staging_data` retained. No production context, service, database volume or business record was accessed.
+
+## Historical Phase 3 and Phase 4 acceptance checkpoint • 27 December 2026
 
 Batch 2 completes Phases 3 and 4. The connector readiness gate reported HTTP 200 with four ready connections before public requests. QUIC and HTTP/2 transport checks passed. Public anonymous, invalid and revoked gateway credentials consistently returned 401 with private no-store. Valid gateway credentials reached the isolated application and then received the expected POS-session 401. The original POS and production volumes remained untouched. The prior timeout did not recur.
 

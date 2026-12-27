@@ -1,11 +1,17 @@
-# Offline staging only. The private mail sink must never be used on a published route.
+# Isolated staging. Real OTP delivery uses the configured Resend API. The
+# synthetic mailbox remains private and is retained only for offline fixtures.
 services:
   backend:
-    networks: !override [data, app, mail]
+    networks: !override [data, app, web]
+    dns: [192.168.1.1, 1.1.1.1]
+    # The dedicated Colima VM currently cannot forward DNS queries from this
+    # network. Pin the current Resend edge addresses for this staging session
+    # until the VM resolver is repaired. TLS still verifies api.resend.com.
+    extra_hosts:
+      - "api.resend.com:104.20.29.242"
+      - "api.resend.com:172.66.165.132"
     environment:
-      RESEND_BASE_URL: https://mailbox:8443
-      SSL_CERT_FILE: /local-ca.crt
-    volumes: ["./ca.crt:/local-ca.crt:ro"]
+      RESEND_BASE_URL: https://api.resend.com
     depends_on:
       mailbox: {condition: service_started}
   frontend:
