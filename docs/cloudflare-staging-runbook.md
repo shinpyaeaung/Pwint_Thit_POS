@@ -107,3 +107,11 @@ The staging OTP signing secret was rotated privately, invalidating pending OTP c
 4. Only when the staging daemon is idle, stop the staging VM as above. Never start the old host tunnel config against the offline stack. The public DNS route persists while disconnected.
 
 The canary harness uses a separate private loopback namespace and ephemeral certificate, page and credentials. Keep remote modes on hold. The existing exact 530 check at four seconds stopped the restart cycle. Review transitional errors without weakening cache checks before retesting. Use a trusted client with a working verified TLS connection for authenticated checks. Never send authentication material to public probes.
+
+## Security cleanup completion • 28 December 2026
+
+The stopped-state cleanup is complete. For the isolated database maintenance window, start only the dedicated `pwint-staging` Colima VM and the `postgres` service. Rotate the three database role passwords inside PostgreSQL before replacing the private `~/.local/share/pwint-staging/local.env`, revoke active `app.user_sessions` rows in the same transaction, verify the role connections, and stop the service and VM again. Never start the backend, frontend, gateway, mailbox or `cloudflared` during this maintenance. The current active owner fixture remains the existing `shinpyaung4@gmail.com` account. Do not change it without a separate identity decision.
+
+Resend Free is configured for `mail.pwintthitdistribution.shop`. Required records are the DKIM TXT `resend._domainkey.mail`, CNAME `rsend.mail` to `rsend-apne1.forge.rmta.net`, and CNAME `send.mail` to `send.forge.rmta.net`. Receiving is disabled, so there is no MX record. Keep the replacement key restricted to this domain and the sender `otp@mail.pwintthitdistribution.shop`. Never print the key or environment file.
+
+The Cloudflare `pwint-pos-staging` tunnel token was rotated while the tunnel was disconnected. The private `tunnel-runtime/pwint-pos-staging.json` now contains the replacement secret and `python3 -B scripts/staging/tunnel.py` is the read-only validation command. Do not reconnect the tunnel until separate approval is provided. Bryce DNS reachability and the temporary Resend IP pinning remain documented limitations.

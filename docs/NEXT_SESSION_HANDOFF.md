@@ -439,3 +439,9 @@ The approved staging route exists. Do not recreate it or run the host connector 
 ### 27 December 2026 • Phases 3 and 4 complete
 
 The approved isolated synthetic staging application passed connector readiness, QUIC and HTTP/2 transport, public gateway authentication, cache and origin-isolation checks, owner desktop acceptance and restricted staff mobile permission checks at `https://staging.pwintthitdistribution.shop`. The previous invalid-credential timeout did not recur. The owner-only tester credential file remains outside Git. Phase 5 is not started. Stop and revoke access before beginning operations review.
+
+## 28 December 2026 • security cleanup complete
+
+The preceding pending-rotation notes are superseded. A restricted Resend Sending key for verified `mail.pwintthitdistribution.shop` is stored privately with sender `otp@mail.pwintthitdistribution.shop`. The failed `hta.us.ci` domain remains untouched. Cloudflare has exactly the DKIM TXT and two SPF CNAME records required by Resend, with receiving disabled and no MX record.
+
+An isolated PostgreSQL-only maintenance window rotated the three staging database role passwords and revoked 15 active POS sessions. The sole active SUPER_ADMIN fixture remains the existing `shinpyaung4@gmail.com` account. It did not match the newly supplied address, so no identity change was made. The disconnected Cloudflare tunnel token was rotated and the private runtime credential passed ingress validation. Keep the VM, services and tunnel stopped. Bryce DNS reachability and temporary Resend IP pinning remain open limitations. Do not repeat completed OTP, mobile-login or regression work, and obtain separate approval before reconnecting staging.
