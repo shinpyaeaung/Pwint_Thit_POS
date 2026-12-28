@@ -89,6 +89,16 @@ For an on-demand session, start the dedicated Colima profile, run `python3 -B sc
 
 The Phase 5 stop and restart drill passed. The staging stack exposed only `127.0.0.1:18088`, anonymous HTTPS returned 401 with `private, no-store`, the Resend endpoint passed outbound TLS reachability, and the synthetic database retained 2 users, 1 supplier, 1 purchase, 3 sales, 1 batch and 4 movements across restart. Integrity and FIFO reconciliation returned zero violations. A temporary PostgreSQL custom-format backup restored to a disposable database with 2 users and 3 sales, then the temporary database was removed. The staging VM and connector are stopped after verification. The DNS route remains unchanged and disconnected.
 
+### Security cleanup checkpoint • 28 December 2026
+
+Keep the staging VM and connector stopped while credentials are being cleaned up. The owner-only Nginx gateway credential file and tester credential file were rotated without starting services. Their previous hashes and passwords are no longer usable. This action does not invalidate database-backed POS sessions, which were left untouched because the staging database remained stopped.
+
+The Cloudflare tunnel runtime credential was not rotated or revoked in this pass. Treat it as a pending remote account action. Do not reconnect the tunnel or replace its credential until that action has been explicitly authorized and the disconnected route has been reviewed.
+
+The Resend API key rotation is pending. Resend API reachability failed from this host before a replacement key could be installed or the exposed key revoked. Do not print or copy the current key. Complete rotation through the Resend account, then update the private `~/.local/share/pwint-staging/local.env` atomically and revoke the old staging key. Leave unrelated account keys untouched. The temporary `api.resend.com` IP pinning remains in place until DNS reachability is stable. Bryce authority reachability remains an open DNS limitation.
+
+`age` and `age-keygen` v1.4.0 are installed through Homebrew. A disposable encrypted-file backup and restoration check passed. Do not start the staging stack merely to repeat database restore evidence. The owner seed and Phase 5 record agree with the intended owner address. Other test files use synthetic addresses and must not be treated as the live staging account. No account change was made during cleanup.
+
 ### Emergency stop for the public canary
 
 1. Interrupt the test runner first so it cannot start another cycle. From a separate terminal check the staging context and run `docker --context colima-pwint-staging kill pwint-test-link` if still running. The tested shutdown used the exact connector container ID. A separate 110-second process also targets that ID. Never use the default context.

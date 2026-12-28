@@ -21,6 +21,16 @@ The dedicated staging stack passed `local.py check`, startup, health and Nginx s
 
 The final safe state is `pwint-staging` stopped, the foreground connector stopped, the staging listener absent, and `pwint-thit-tunnel-staging_data` retained. No production context, service, database volume or business record was accessed.
 
+## Security cleanup checkpoint • 28 December 2026
+
+The staging VM, services and foreground connector remain stopped. Local Nginx gateway credentials were rotated in the owner-only staging directory, so the previous gateway hashes are no longer accepted. No POS session rows were changed because the database was intentionally left stopped.
+
+The Cloudflare tunnel runtime credential was not rotated or revoked during this stopped-state cleanup. Doing so would require a remote Cloudflare account action and could alter the disconnected route. It remains a follow-up security action.
+
+The Resend API was unreachable during this cleanup. The exposed staging key therefore remains pending rotation and revocation through the Resend account. No new key was installed, no key value was printed, and no account-wide key was revoked. Bryce DNS reachability remains unresolved. The temporary `api.resend.com` IP pinning remains documented in the staging override and must be reviewed after normal DNS reachability returns.
+
+Homebrew-installed `age` and `age-keygen` v1.4.0 passed a disposable encrypted backup and restoration round-trip. A staging database restore was not rerun because doing so would require starting the stopped staging services. The owner fixture seed and Phase 5 evidence use the intended owner address. Test-only authentication fixtures continue to use synthetic addresses, and no account was changed.
+
 ## Historical Phase 3 and Phase 4 acceptance checkpoint • 27 December 2026
 
 Batch 2 completes Phases 3 and 4. The connector readiness gate reported HTTP 200 with four ready connections before public requests. QUIC and HTTP/2 transport checks passed. Public anonymous, invalid and revoked gateway credentials consistently returned 401 with private no-store. Valid gateway credentials reached the isolated application and then received the expected POS-session 401. The original POS and production volumes remained untouched. The prior timeout did not recur.

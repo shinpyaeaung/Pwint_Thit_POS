@@ -10,6 +10,16 @@ Phase 5 completed the final staging operations review. The staging override now 
 
 Cloudflare Phase 3 and Phase 4 work remains complete. Phase 5 is complete with final status **PRIVATE STAGING VERIFIED**. Production remains NO-GO. See [Cloudflare staging progress](cloudflare-staging-progress.md), [test evidence](cloudflare-staging-test-report.md) and the [operations runbook](cloudflare-staging-runbook.md).
 
+## 28 December 2026 • final security cleanup checkpoint
+
+The staging VM, services and tunnel remain stopped. Local Nginx gateway credentials were rotated in the owner-only staging directory. This revokes the previous gateway hashes, while database-backed POS sessions were intentionally left untouched because the database was not started.
+
+The Cloudflare tunnel runtime credential remains unchanged and is a pending remote account action. Do not reconnect the tunnel or replace that credential without explicit authorization.
+
+Resend key rotation remains blocked by API reachability from the cleanup host. No replacement key was installed and the exposed key was not revoked. Keep all Resend values private. Complete the rotation and revoke the old staging key through the Resend account when connectivity is restored. Bryce DNS reachability remains unresolved, and the temporary `api.resend.com` IP pinning remains documented for review.
+
+Homebrew `age` and `age-keygen` v1.4.0 passed a disposable encrypted backup/restoration round-trip. The staging database restore was not repeated while services were stopped. Repository checks confirmed that environment and credential files are ignored and no secret-like files are tracked. The intended owner address is present in the staging seed and prior Phase 5 evidence. Synthetic test fixtures use separate addresses. No owner account was modified.
+
 ## November 3: original transfer batches, FIFO costs and sales analytics
 
 Implemented the user's scope across database/API/tests/UI. Warehouse transfers preserve original product and batch identity and merge destination quantities into one inventory position per warehouse/batch. The user explicitly chose separate FIFO cost records behind that position. Migrations 000048–000052 seed current cost records, track their remaining quantities through immutable movement allocations, preserve historical arrival order, and use exact FIFO costs for sales, returns, damage/missing and warehouse valuation. Displayed landed unit/carton costs are remaining-stock averages for reference. Existing transferred stock and reservations are reclassified to original batches through audited adjustments; historical transfer-derived batches and invoices remain immutable.

@@ -209,3 +209,14 @@ The owner confirmed Phase 4 Owner Mobile Acceptance. The owner had already logge
 * Final cleanup PASS. The foreground connector was not started during this read-only-to-operations transition. The staging stack and `pwint-staging` VM were stopped after the checks. The Cloudflare DNS route remains unchanged and disconnected. No production context, service, volume or business record was accessed.
 
 Phase 5 is **COMPLETE**. Final staging status is **PRIVATE STAGING VERIFIED** for the confirmed synthetic staging scope. Production remains NO-GO and requires its separate VPS, hosted release, monitoring, backup and authorization gates.
+
+## Security cleanup evidence • 28 December 2026
+
+* PASS stopped-state preservation. The dedicated Colima profile, staging services and foreground connector remained stopped throughout cleanup. No production service, volume, database or business record was accessed.
+* PASS local gateway credential rotation. The owner-only Nginx gateway password hashes and tester credential file were replaced with newly generated values. Previous local gateway credentials are revoked by replacement. Database-backed POS sessions were not invalidated because the staging database stayed stopped.
+* OPEN tunnel credential rotation. The Cloudflare tunnel runtime credential was not changed or revoked because the connector remained stopped and no remote tunnel action was authorized.
+* BLOCKED Resend key rotation. The Resend API was unreachable from this host, so no replacement key was installed and the exposed key was not revoked. No key value or environment content was printed. Account-wide keys were left unchanged. Complete this through the Resend account when reachability is restored.
+* PASS backup tooling. Homebrew `age` and `age-keygen` v1.4.0 were installed and a disposable encrypted backup/decryption/restoration round-trip matched byte-for-byte. Staging database restore was not rerun under the no-start constraint; the prior Phase 5 disposable PostgreSQL restore evidence remains the applicable staging evidence.
+* PASS Git exclusion. No environment, credential, key or secret-like file is tracked. `.env` is ignored, and private staging settings remain outside the repository.
+* OWNER discrepancy recorded. The staging seed and Phase 5 evidence use `shinpyaung4@gmail.com`. Test-only fixtures use synthetic addresses. The actual database account was not re-queried and no account was changed because services remained stopped.
+* OPEN DNS and pinning limitations. Bryce authority reachability remains unresolved. Temporary Resend IP pinning remains in the staging override and requires review after normal DNS resolution is restored.
